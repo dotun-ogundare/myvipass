@@ -1,0 +1,263 @@
+package com.myvipass.domain.controller;
+
+import com.myvipass.common.dto.ApiResponse;
+import com.myvipass.common.dto.PageResponse;
+import com.myvipass.common.enums.DomainType;
+import com.myvipass.domain.dto.CreateDomainRequest;
+import com.myvipass.domain.dto.DomainResponse;
+import com.myvipass.domain.dto.UpdateDomainRequest;
+import com.myvipass.domain.service.DomainService;
+import com.myvipass.common.security.SecurityAnnotations.RequiresDomainChiefAdmin;
+import com.myvipass.common.security.SecurityAnnotations.RequiresSuperAdmin;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * Domain management REST controller.
+ * 
+ * <p>Handles domain CRUD operations and lifecycle management.</p>
+ * 
+ * <p><b>Protected Endpoints:</b></p>
+ * <ul>
+ *   <li>POST /api/v1/domains - Create domain (SUPER_ADMIN only)</li>
+ *   <li>GET /api/v1/domains - List domains (SUPER_ADMIN or DOMAIN_CHIEF_ADMIN)</li>
+ *   <li>GET /api/v1/domains/{id} - Get domain details (SUPER_ADMIN or DOMAIN_CHIEF_ADMIN)</li>
+ *   <li>PUT /api/v1/domains/{id} - Update domain (SUPER_ADMIN or DOMAIN_CHIEF_ADMIN)</li>
+ *   <li>POST /api/v1/domains/{id}/suspend - Suspend domain (SUPER_ADMIN only)</li>
+ *   <li>POST /api/v1/domains/{id}/activate - Activate domain (SUPER_ADMIN only)</li>
+ *   <li>POST /api/v1/domains/{id}/archive - Archive domain (SUPER_ADMIN only)</li>
+ * </ul>
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/v1/domains")
+@RequiredArgsConstructor
+public class DomainController {
+
+    private final DomainService domainService;
+
+    /**
+     * Create a new domain.
+     * 
+     * <p>Only SUPER_ADMIN can create domains.</p>
+     * 
+     * @param request domain details
+     * @return created domain
+     */
+    @RequiresSuperAdmin
+    @PostMapping
+    public ResponseEntity<ApiResponse<DomainResponse>> createDomain(
+            @Valid @RequestBody CreateDomainRequest request) {
+        log.info("Create domain request: {} ({})", request.getName(), request.getType());
+        
+        DomainResponse response = domainService.createDomain(request);
+        
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Domain created successfully.", response));
+    }
+
+    /**
+     * Get domain by ID.
+     * 
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can view domains.</p>
+     * 
+     * @param domainId domain ID
+     * @return domain details
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/{domainId}")
+    public ResponseEntity<ApiResponse<DomainResponse>> getDomainById(@PathVariable Long domainId) {
+        log.info("Get domain request for ID: {}", domainId);
+        
+        DomainResponse response = domainService.getDomainById(domainId);
+        
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * Get all active domains with pagination.
+     * 
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can list domains.</p>
+     * 
+     * @param pageable pagination parameters
+     * @return page of active domains
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping
+    public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> getAllActiveDomains(
+            @PageableDefault(size = 20) Pageable pageable) {
+        log.info("Get all active domains request");
+        
+        Page<DomainResponse> page = domainService.getAllActiveDomains(pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
+    }
+
+    /**
+     * Get domains by type.
+     * 
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can filter domains.</p>
+     * 
+     * @param type domain type
+     * @param pageable pagination parameters
+     * @return page of domains
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/type/{type}")
+    public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> getDomainsByType(
+            @PathVariable DomainType type,
+            @PageableDefault(size = 20) Pageable pageable) {
+        log.info("Get domains by type: {}", type);
+        
+        Page<DomainResponse> page = domainService.getDomainsByType(type, pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
+    }
+
+    /**
+     * Search domains by name.
+     * 
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can search domains.</p>
+     * 
+     * @param name name search pattern
+     * @param pageable pagination parameters
+     * @return page of matching domains
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> searchDomainsByName(
+            @RequestParam String name,
+            @PageableDefault(size = 20) Pageable pageable) {
+        log.info("Search domains by name: {}", name);
+        
+        Page<DomainResponse> page = domainService.searchDomainsByName(name, pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
+    }
+
+    /**
+     * Get events within date range.
+     * 
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can query events.</p>
+     * 
+     * @param startDate range start date
+     * @param endDate range end date
+     * @return list of event domains
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/events")
+    public ResponseEntity<ApiResponse<List<DomainResponse>>> getEventsInDateRange(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        log.info("Get events in date range: {} to {}", startDate, endDate);
+        
+        List<DomainResponse> events = domainService.getEventsInDateRange(startDate, endDate);
+        
+        return ResponseEntity.ok(ApiResponse.success(events));
+    }
+
+    /**
+     * Update domain details.
+     * 
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can update domains.</p>
+     * 
+     * @param domainId domain ID
+     * @param request update details
+     * @return updated domain
+     */
+    @RequiresDomainChiefAdmin
+    @PutMapping("/{domainId}")
+    public ResponseEntity<ApiResponse<DomainResponse>> updateDomain(
+            @PathVariable Long domainId,
+            @Valid @RequestBody UpdateDomainRequest request) {
+        log.info("Update domain request for ID: {}", domainId);
+        
+        DomainResponse response = domainService.updateDomain(domainId, request);
+        
+        return ResponseEntity.ok(ApiResponse.success("Domain updated successfully.", response));
+    }
+
+    /**
+     * Suspend a domain.
+     * 
+     * <p>Only SUPER_ADMIN can suspend domains.</p>
+     * 
+     * @param domainId domain ID
+     * @return success message
+     */
+    @RequiresSuperAdmin
+    @PostMapping("/{domainId}/suspend")
+    public ResponseEntity<ApiResponse<Void>> suspendDomain(@PathVariable Long domainId) {
+        log.info("Suspend domain request for ID: {}", domainId);
+        
+        domainService.suspendDomain(domainId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Domain suspended successfully."));
+    }
+
+    /**
+     * Activate a domain.
+     * 
+     * <p>Only SUPER_ADMIN can activate domains.</p>
+     * 
+     * @param domainId domain ID
+     * @return success message
+     */
+    @RequiresSuperAdmin
+    @PostMapping("/{domainId}/activate")
+    public ResponseEntity<ApiResponse<Void>> activateDomain(@PathVariable Long domainId) {
+        log.info("Activate domain request for ID: {}", domainId);
+        
+        domainService.activateDomain(domainId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Domain activated successfully."));
+    }
+
+    /**
+     * Archive a domain.
+     * 
+     * <p>Only SUPER_ADMIN can archive domains.</p>
+     * 
+     * @param domainId domain ID
+     * @return success message
+     */
+    @RequiresSuperAdmin
+    @PostMapping("/{domainId}/archive")
+    public ResponseEntity<ApiResponse<Void>> archiveDomain(@PathVariable Long domainId) {
+        log.info("Archive domain request for ID: {}", domainId);
+        
+        domainService.archiveDomain(domainId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Domain archived successfully."));
+    }
+
+    /**
+     * Get domain count by type.
+     * 
+     * <p>SUPER_ADMIN can view statistics.</p>
+     * 
+     * @param type domain type
+     * @return count of domains
+     */
+    @RequiresSuperAdmin
+    @GetMapping("/count/{type}")
+    public ResponseEntity<ApiResponse<Long>> countDomainsByType(@PathVariable DomainType type) {
+        log.info("Count domains by type: {}", type);
+        
+        long count = domainService.countDomainsByType(type);
+        
+        return ResponseEntity.ok(ApiResponse.success(count));
+    }
+}

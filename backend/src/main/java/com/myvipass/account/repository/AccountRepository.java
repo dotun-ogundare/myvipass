@@ -1,0 +1,74 @@
+package com.myvipass.account.repository;
+
+import com.myvipass.account.entity.Account;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+/**
+ * Repository for Account entity.
+ * 
+ * <p>Provides data access methods for user account management.</p>
+ * 
+ * <p><b>Important:</b> Account is global (not domain-scoped), so queries do not
+ * filter by domain_id.</p>
+ */
+@Repository
+public interface AccountRepository extends JpaRepository<Account, Long> {
+
+    /**
+     * Finds account by email address.
+     * 
+     * @param email Email address (case-sensitive)
+     * @return Optional containing account if found
+     */
+    Optional<Account> findByEmail(String email);
+
+    /**
+     * Checks if an account exists with given email.
+     * 
+     * @param email Email address to check
+     * @return true if account exists
+     */
+    boolean existsByEmail(String email);
+
+    /**
+     * Finds account by email ignoring case.
+     * 
+     * @param email Email address (case-insensitive)
+     * @return Optional containing account if found
+     */
+    Optional<Account> findByEmailIgnoreCase(String email);
+
+    /**
+     * Finds all active (non-locked) accounts with pagination.
+     * 
+     * @param pageable Pagination parameters
+     * @return Page of active accounts
+     */
+    @Query("SELECT a FROM Account a WHERE a.isActive = true")
+    Page<Account> findAllActive(Pageable pageable);
+
+    /**
+     * Search accounts by email pattern with pagination.
+     * 
+     * @param email Email pattern to search
+     * @param pageable Pagination parameters
+     * @return Page of matching accounts
+     */
+    Page<Account> findByEmailContainingIgnoreCase(String email, Pageable pageable);
+
+    /**
+     * Finds account by ID and checks if it's locked.
+     * 
+     * @param id Account ID
+     * @return Optional containing account if found and not locked
+     */
+    @Query("SELECT a FROM Account a WHERE a.id = :id AND a.isLocked = false")
+    Optional<Account> findByIdAndNotLocked(@Param("id") Long id);
+}

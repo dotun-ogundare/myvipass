@@ -1,0 +1,245 @@
+package com.myvipass.membership.controller;
+
+import com.myvipass.common.dto.ApiResponse;
+import com.myvipass.common.dto.PageResponse;
+import com.myvipass.membership.dto.*;
+import com.myvipass.membership.service.MembershipService;
+import com.myvipass.common.security.SecurityAnnotations.RequiresDomainChiefAdmin;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * Membership management REST controller.
+ * 
+ * <p>Handles adding users to domains, role assignment, and profile management.</p>
+ * 
+ * <p><b>Protected Endpoints:</b></p>
+ * <ul>
+ *   <li>POST /api/v1/memberships - Add member to domain (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>GET /api/v1/memberships/{id} - Get membership details (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>GET /api/v1/memberships/domain/{domainId} - List members in domain (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>GET /api/v1/memberships/account/{accountId} - List domains for account (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>PUT /api/v1/memberships/{id}/roles - Update member roles (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>POST /api/v1/memberships/{id}/suspend - Suspend membership (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>POST /api/v1/memberships/{id}/activate - Activate membership (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>POST /api/v1/memberships/{id}/revoke - Revoke membership (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>PUT /api/v1/memberships/{id}/profile - Create/update profile (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>GET /api/v1/memberships/{id}/profile - Get profile (DOMAIN_CHIEF_ADMIN or above)</li>
+ * </ul>
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/v1/memberships")
+@RequiredArgsConstructor
+public class MembershipController {
+
+    private final MembershipService membershipService;
+
+    /**
+     * Add a member to a domain.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can add members.</p>
+     * 
+     * @param request member addition details
+     * @return created membership
+     */
+    @RequiresDomainChiefAdmin
+    @PostMapping
+    public ResponseEntity<ApiResponse<MembershipResponse>> addMember(
+            @Valid @RequestBody AddMemberRequest request) {
+        log.info("Add member request: accountId={}, domainId={}", 
+                request.getAccountId(), request.getDomainId());
+        
+        MembershipResponse response = membershipService.addMember(request);
+        
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Member added successfully.", response));
+    }
+
+    /**
+     * Get membership by ID.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can view memberships.</p>
+     * 
+     * @param membershipId membership ID
+     * @return membership details
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/{membershipId}")
+    public ResponseEntity<ApiResponse<MembershipResponse>> getMembershipById(
+            @PathVariable Long membershipId) {
+        log.info("Get membership request for ID: {}", membershipId);
+        
+        MembershipResponse response = membershipService.getMembershipById(membershipId);
+        
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * Get all members in a domain with pagination.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can list members.</p>
+     * 
+     * @param domainId domain ID
+     * @param pageable pagination parameters
+     * @return page of memberships
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/domain/{domainId}")
+    public ResponseEntity<ApiResponse<PageResponse<MembershipResponse>>> getMembersByDomain(
+            @PathVariable Long domainId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        log.info("Get members by domain request for domainId: {}", domainId);
+        
+        Page<MembershipResponse> page = membershipService.getMembersByDomain(domainId, pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
+    }
+
+    /**
+     * Get all domains for an account with pagination.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can list domains for accounts.</p>
+     * 
+     * @param accountId account ID
+     * @param pageable pagination parameters
+     * @return page of memberships
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/account/{accountId}")
+    public ResponseEntity<ApiResponse<PageResponse<MembershipResponse>>> getDomainsByAccount(
+            @PathVariable Long accountId,
+            @PageableDefault(size = 20) Pageable pageable) {
+        log.info("Get domains by account request for accountId: {}", accountId);
+        
+        Page<MembershipResponse> page = membershipService.getDomainsByAccount(accountId, pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
+    }
+
+    /**
+     * Update member's roles in a domain.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can update roles.</p>
+     * 
+     * @param membershipId membership ID
+     * @param request role update details
+     * @return updated membership
+     */
+    @RequiresDomainChiefAdmin
+    @PutMapping("/{membershipId}/roles")
+    public ResponseEntity<ApiResponse<MembershipResponse>> updateMemberRoles(
+            @PathVariable Long membershipId,
+            @Valid @RequestBody UpdateMemberRolesRequest request) {
+        log.info("Update member roles request for membershipId: {}", membershipId);
+        
+        // Ensure membershipId in path matches request
+        request.setMembershipId(membershipId);
+        
+        MembershipResponse response = membershipService.updateMemberRoles(request);
+        
+        return ResponseEntity.ok(ApiResponse.success("Member roles updated successfully.", response));
+    }
+
+    /**
+     * Suspend a membership.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can suspend memberships.</p>
+     * 
+     * @param membershipId membership ID
+     * @return success message
+     */
+    @RequiresDomainChiefAdmin
+    @PostMapping("/{membershipId}/suspend")
+    public ResponseEntity<ApiResponse<Void>> suspendMembership(@PathVariable Long membershipId) {
+        log.info("Suspend membership request for ID: {}", membershipId);
+        
+        membershipService.suspendMembership(membershipId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Membership suspended successfully."));
+    }
+
+    /**
+     * Activate a membership.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can activate memberships.</p>
+     * 
+     * @param membershipId membership ID
+     * @return success message
+     */
+    @RequiresDomainChiefAdmin
+    @PostMapping("/{membershipId}/activate")
+    public ResponseEntity<ApiResponse<Void>> activateMembership(@PathVariable Long membershipId) {
+        log.info("Activate membership request for ID: {}", membershipId);
+        
+        membershipService.activateMembership(membershipId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Membership activated successfully."));
+    }
+
+    /**
+     * Revoke a membership.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can revoke memberships.</p>
+     * 
+     * @param membershipId membership ID
+     * @return success message
+     */
+    @RequiresDomainChiefAdmin
+    @PostMapping("/{membershipId}/revoke")
+    public ResponseEntity<ApiResponse<Void>> revokeMembership(@PathVariable Long membershipId) {
+        log.info("Revoke membership request for ID: {}", membershipId);
+        
+        membershipService.revokeMembership(membershipId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Membership revoked successfully."));
+    }
+
+    /**
+     * Create or update user profile for a membership.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can manage profiles.</p>
+     * 
+     * @param membershipId membership ID
+     * @param request profile details
+     * @return created/updated profile
+     */
+    @RequiresDomainChiefAdmin
+    @PutMapping("/{membershipId}/profile")
+    public ResponseEntity<ApiResponse<DomainUserProfileResponse>> createOrUpdateProfile(
+            @PathVariable Long membershipId,
+            @Valid @RequestBody DomainUserProfileRequest request) {
+        log.info("Create/update profile request for membershipId: {}", membershipId);
+        
+        DomainUserProfileResponse response = membershipService.createOrUpdateProfile(membershipId, request);
+        
+        return ResponseEntity.ok(ApiResponse.success("Profile saved successfully.", response));
+    }
+
+    /**
+     * Get user profile for a membership.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can view profiles.</p>
+     * 
+     * @param membershipId membership ID
+     * @return profile details
+     */
+    @RequiresDomainChiefAdmin
+    @GetMapping("/{membershipId}/profile")
+    public ResponseEntity<ApiResponse<DomainUserProfileResponse>> getProfile(
+            @PathVariable Long membershipId) {
+        log.info("Get profile request for membershipId: {}", membershipId);
+        
+        DomainUserProfileResponse response = membershipService.getProfile(membershipId);
+        
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+}
