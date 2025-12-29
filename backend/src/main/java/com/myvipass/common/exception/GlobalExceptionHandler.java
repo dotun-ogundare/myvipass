@@ -28,7 +28,7 @@ public class GlobalExceptionHandler {
         log.error("ViPass exception: {}", ex.getMessage(), ex);
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(ex.getStatus().value())
             .error(ex.getStatus().getReasonPhrase())
             .message(ex.getMessage())
@@ -43,7 +43,7 @@ public class GlobalExceptionHandler {
         log.warn("Resource not found: {}", ex.getMessage());
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.NOT_FOUND.value())
             .error("Not Found")
             .message(ex.getMessage())
@@ -58,7 +58,7 @@ public class GlobalExceptionHandler {
         log.warn("Business rule violation: {}", ex.getMessage());
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.BAD_REQUEST.value())
             .error("Bad Request")
             .message(ex.getMessage())
@@ -73,7 +73,7 @@ public class GlobalExceptionHandler {
         log.warn("Unauthorized access: {}", ex.getMessage());
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.FORBIDDEN.value())
             .error("Forbidden")
             .message(ex.getMessage())
@@ -88,7 +88,7 @@ public class GlobalExceptionHandler {
         log.error("Domain context error: {}", ex.getMessage());
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.BAD_REQUEST.value())
             .error("Bad Request")
             .message(ex.getMessage())
@@ -103,7 +103,7 @@ public class GlobalExceptionHandler {
         log.warn("Access denied: {}", ex.getMessage());
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.FORBIDDEN.value())
             .error("Forbidden")
             .message("Access denied")
@@ -118,7 +118,7 @@ public class GlobalExceptionHandler {
         log.warn("Bad credentials: {}", ex.getMessage());
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.UNAUTHORIZED.value())
             .error("Unauthorized")
             .message("Invalid email or password")
@@ -140,7 +140,7 @@ public class GlobalExceptionHandler {
         });
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.BAD_REQUEST.value())
             .error("Validation Failed")
             .message("Invalid input data")
@@ -156,7 +156,7 @@ public class GlobalExceptionHandler {
         log.error("Unexpected error occurred", ex);
         
         ErrorResponse response = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
             .error("Internal Server Error")
             .message("An unexpected error occurred")

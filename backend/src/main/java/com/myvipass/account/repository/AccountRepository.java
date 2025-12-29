@@ -51,7 +51,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
      * @param pageable Pagination parameters
      * @return Page of active accounts
      */
-    @Query("SELECT a FROM Account a WHERE a.isActive = true")
+    @Query("SELECT a FROM Account a WHERE a.isLocked = false")
     Page<Account> findAllActive(Pageable pageable);
 
     /**

@@ -101,7 +101,9 @@ public interface DomainMembershipRepository extends JpaRepository<DomainMembersh
      * @param domainId Domain ID
      * @return true if membership exists
      */
-    boolean existsByAccountIdAndDomainId(Long accountId, Long domainId);
+    @Query("SELECT COUNT(m) > 0 FROM DomainMembership m " +
+           "WHERE m.account.id = :accountId AND m.domain.id = :domainId")
+    boolean existsByAccountIdAndDomainId(@Param("accountId") Long accountId, @Param("domainId") Long domainId);
 
     /**
      * Finds active membership by ID.

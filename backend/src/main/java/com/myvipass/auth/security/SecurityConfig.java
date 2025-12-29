@@ -65,6 +65,7 @@ public class SecurityConfig {
                 // Public endpoints
                 .requestMatchers("/auth/login", "/auth/select-domain").permitAll()
                 .requestMatchers("/health", "/actuator/health").permitAll()
+                .requestMatchers("/bootstrap/**").permitAll()
                 
                 // Swagger/OpenAPI
                 .requestMatchers(

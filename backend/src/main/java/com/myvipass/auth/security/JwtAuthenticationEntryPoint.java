@@ -35,7 +35,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         log.error("Unauthorized error: {}", authException.getMessage());
 
         ErrorResponse errorResponse = ErrorResponse.builder()
-            .timestamp(LocalDateTime.now())
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
             .status(HttpStatus.UNAUTHORIZED.value())
             .error("Unauthorized")
             .message("Authentication required. Please provide a valid token.")

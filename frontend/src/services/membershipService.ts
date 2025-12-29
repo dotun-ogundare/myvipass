@@ -1,0 +1,119 @@
+import apiClient from '../lib/axios'
+import type {
+  ApiResponse,
+  PageResponse,
+  Membership,
+  MembershipProfile,
+  CreateMembershipRequest,
+  UpdateMembershipRolesRequest,
+  UpdateMembershipProfileRequest,
+} from '../types'
+
+export const membershipService = {
+  // Create membership
+  async createMembership(
+    data: CreateMembershipRequest
+  ): Promise<ApiResponse<Membership>> {
+    const response = await apiClient.post<ApiResponse<Membership>>(
+      '/memberships',
+      data
+    )
+    return response.data
+  },
+
+  // Get membership by ID
+  async getMembership(membershipId: number): Promise<ApiResponse<Membership>> {
+    const response = await apiClient.get<ApiResponse<Membership>>(
+      `/memberships/${membershipId}`
+    )
+    return response.data
+  },
+
+  // Get memberships by domain
+  async getMembershipsByDomain(
+    domainId: number,
+    page: number = 0,
+    size: number = 20
+  ): Promise<ApiResponse<PageResponse<Membership>>> {
+    const response = await apiClient.get<ApiResponse<PageResponse<Membership>>>(
+      `/memberships/domain/${domainId}`,
+      {
+        params: { page, size },
+      }
+    )
+    return response.data
+  },
+
+  // Get memberships by account
+  async getMembershipsByAccount(
+    accountId: number,
+    page: number = 0,
+    size: number = 20
+  ): Promise<ApiResponse<PageResponse<Membership>>> {
+    const response = await apiClient.get<ApiResponse<PageResponse<Membership>>>(
+      `/memberships/account/${accountId}`,
+      {
+        params: { page, size },
+      }
+    )
+    return response.data
+  },
+
+  // Update membership roles
+  async updateMembershipRoles(
+    membershipId: number,
+    data: UpdateMembershipRolesRequest
+  ): Promise<ApiResponse<Membership>> {
+    const response = await apiClient.put<ApiResponse<Membership>>(
+      `/memberships/${membershipId}/roles`,
+      data
+    )
+    return response.data
+  },
+
+  // Suspend membership
+  async suspendMembership(membershipId: number): Promise<ApiResponse<void>> {
+    const response = await apiClient.post<ApiResponse<void>>(
+      `/memberships/${membershipId}/suspend`
+    )
+    return response.data
+  },
+
+  // Activate membership
+  async activateMembership(membershipId: number): Promise<ApiResponse<void>> {
+    const response = await apiClient.post<ApiResponse<void>>(
+      `/memberships/${membershipId}/activate`
+    )
+    return response.data
+  },
+
+  // Revoke membership
+  async revokeMembership(membershipId: number): Promise<ApiResponse<void>> {
+    const response = await apiClient.post<ApiResponse<void>>(
+      `/memberships/${membershipId}/revoke`
+    )
+    return response.data
+  },
+
+  // Update membership profile
+  async updateMembershipProfile(
+    membershipId: number,
+    data: UpdateMembershipProfileRequest
+  ): Promise<ApiResponse<MembershipProfile>> {
+    const response = await apiClient.put<ApiResponse<MembershipProfile>>(
+      `/memberships/${membershipId}/profile`,
+      data
+    )
+    return response.data
+  },
+
+  // Get membership profile
+  async getMembershipProfile(
+    membershipId: number
+  ): Promise<ApiResponse<MembershipProfile>> {
+    const response = await apiClient.get<ApiResponse<MembershipProfile>>(
+      `/memberships/${membershipId}/profile`
+    )
+    return response.data
+  },
+}

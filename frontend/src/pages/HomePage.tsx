@@ -1,0 +1,149 @@
+import React from 'react'
+import { Layout } from '../components/Layout'
+import { useAuth } from '../contexts/AuthContext'
+
+export const HomePage: React.FC = () => {
+  const { user, activeDomain, isLoading } = useAuth()
+
+  console.log('HomePage render:', { user, activeDomain, isLoading })
+
+  if (isLoading) {
+    return (
+      <Layout>
+        <div style={{ textAlign: 'center', padding: '4rem' }}>
+          <div className="spinner" style={{ margin: '0 auto' }}></div>
+          <p>Loading...</p>
+        </div>
+      </Layout>
+    )
+  }
+
+  return (
+    <Layout>
+      <div className="page-header">
+        <h1 className="page-title">Dashboard</h1>
+      </div>
+
+      <div className="grid grid-cols-3">
+        <div className="card">
+          <h3
+            style={{
+              fontSize: '1.125rem',
+              fontWeight: '600',
+              marginBottom: '0.5rem',
+            }}
+          >
+            Welcome back, {user?.firstName}!
+          </h3>
+          <p style={{ color: '#64748b' }}>
+            {activeDomain
+              ? `You're currently working in ${activeDomain.domainName}`
+              : 'Select a domain to get started'}
+          </p>
+        </div>
+
+        <div className="card">
+          <h3
+            style={{
+              fontSize: '0.875rem',
+              color: '#64748b',
+              marginBottom: '0.5rem',
+            }}
+          >
+            Active Domain
+          </h3>
+          <p
+            style={{ fontSize: '1.5rem', fontWeight: '700', color: '#1e293b' }}
+          >
+            {activeDomain?.domainName || 'None'}
+          </p>
+          {activeDomain && (
+            <p
+              style={{
+                fontSize: '0.875rem',
+                color: '#64748b',
+                marginTop: '0.25rem',
+              }}
+            >
+              {activeDomain.domainType}
+            </p>
+          )}
+        </div>
+
+        <div className="card">
+          <h3
+            style={{
+              fontSize: '0.875rem',
+              color: '#64748b',
+              marginBottom: '0.5rem',
+            }}
+          >
+            Your Roles
+          </h3>
+          {activeDomain && activeDomain.roles.length > 0 ? (
+            <div
+              style={{
+                display: 'flex',
+                gap: '0.5rem',
+                flexWrap: 'wrap',
+                marginTop: '0.5rem',
+              }}
+            >
+              {activeDomain.roles.map((role) => (
+                <span key={role} className="badge badge-info">
+                  {role}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p style={{ color: '#64748b' }}>No roles assigned</p>
+          )}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '2rem' }}>
+        <h2
+          style={{
+            fontSize: '1.25rem',
+            fontWeight: '600',
+            marginBottom: '1rem',
+          }}
+        >
+          Quick Actions
+        </h2>
+        <div className="grid grid-cols-3">
+          <a
+            href="/domains"
+            className="btn btn-secondary"
+            style={{ justifyContent: 'center' }}
+          >
+            Manage Domains
+          </a>
+          <a
+            href="/accounts"
+            className="btn btn-secondary"
+            style={{ justifyContent: 'center' }}
+          >
+            Manage Accounts
+          </a>
+          {activeDomain && (
+            <a
+              href="/memberships"
+              className="btn btn-secondary"
+              style={{ justifyContent: 'center' }}
+            >
+              Manage Memberships
+            </a>
+          )}
+        </div>
+      </div>
+
+      {!activeDomain && (
+        <div className="alert alert-info" style={{ marginTop: '2rem' }}>
+          <strong>Tip:</strong> Select a domain from your available domains to
+          access domain-specific features.
+        </div>
+      )}
+    </Layout>
+  )
+}

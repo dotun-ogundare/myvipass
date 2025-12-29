@@ -239,7 +239,8 @@ CREATE TABLE domain_broadcast_message (
     target_audience VARCHAR(50) NOT NULL CHECK (target_audience IN ('SECURITY_ONLY', 'ADMIN_ONLY', 'USERS_ONLY', 'ALL')),
     subject VARCHAR(500) NOT NULL,
     message_body TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Indexes
@@ -285,7 +286,8 @@ CREATE TABLE appointment_event (
     event_type VARCHAR(50) NOT NULL CHECK (event_type IN ('CREATED', 'UPDATED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELED', 'EXPIRED')),
     performed_by BIGINT REFERENCES domain_membership(id) ON DELETE SET NULL,
     event_note TEXT,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Indexes

@@ -7,8 +7,8 @@ spring:
 
   datasource:
     url: jdbc:postgresql://localhost:5432/vipass_db
-    username: vipass_user
-    password: vipass_password
+    username: postgres
+    password: password321
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
