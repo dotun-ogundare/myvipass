@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import '../styles/global.css'
@@ -7,8 +7,15 @@ export const SelectDomainPage: React.FC = () => {
   const [selectedDomainId, setSelectedDomainId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
-  const { availableDomains, selectDomain } = useAuth()
+  const { availableDomains, selectDomain, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
+
+  // Redirect super admins to dashboard
+  useEffect(() => {
+    if (isSuperAdmin) {
+      navigate('/', { replace: true })
+    }
+  }, [isSuperAdmin, navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -73,20 +80,27 @@ export const SelectDomainPage: React.FC = () => {
             </select>
           </div>
 
-          {selectedDomainId && (
-            <div style={rolesContainerStyle}>
-              <p style={rolesLabelStyle}>Your roles:</p>
-              <div style={rolesListStyle}>
-                {availableDomains
-                  .find((d) => d.domainId === selectedDomainId)
-                  ?.roles.map((role) => (
-                    <span key={role} className="badge badge-info">
-                      {role}
-                    </span>
-                  ))}
-              </div>
-            </div>
-          )}
+          {selectedDomainId &&
+            (() => {
+              const selectedDomain = availableDomains.find(
+                (d) => d.domainId === selectedDomainId
+              )
+              const roles = selectedDomain?.roles
+                ? selectedDomain.roles.split(',').map((r) => r.trim())
+                : []
+              return roles.length > 0 ? (
+                <div style={rolesContainerStyle}>
+                  <p style={rolesLabelStyle}>Your roles:</p>
+                  <div style={rolesListStyle}>
+                    {roles.map((role) => (
+                      <span key={role} className="badge badge-info">
+                        {role}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null
+            })()}
 
           <button
             type="submit"

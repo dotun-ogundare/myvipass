@@ -48,7 +48,7 @@ export interface DomainOption {
   domainId: number
   domainName: string
   domainType: DomainType
-  roles: string[]
+  roles: string // Comma-separated string from backend
 }
 
 export interface SelectDomainRequest {

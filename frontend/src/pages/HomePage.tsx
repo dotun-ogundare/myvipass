@@ -3,9 +3,14 @@ import { Layout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 
 export const HomePage: React.FC = () => {
-  const { user, activeDomain, isLoading } = useAuth()
+  const { user, activeDomain, isLoading, isSuperAdmin } = useAuth()
 
-  console.log('HomePage render:', { user, activeDomain, isLoading })
+  console.log('HomePage render:', {
+    user,
+    activeDomain,
+    isLoading,
+    isSuperAdmin,
+  })
 
   if (isLoading) {
     return (
@@ -36,7 +41,9 @@ export const HomePage: React.FC = () => {
             Welcome back, {user?.firstName}!
           </h3>
           <p style={{ color: '#64748b' }}>
-            {activeDomain
+            {isSuperAdmin
+              ? 'You have super admin access to manage all domains'
+              : activeDomain
               ? `You're currently working in ${activeDomain.domainName}`
               : 'Select a domain to get started'}
           </p>
@@ -80,7 +87,9 @@ export const HomePage: React.FC = () => {
           >
             Your Roles
           </h3>
-          {activeDomain && activeDomain.roles.length > 0 ? (
+          {activeDomain &&
+          activeDomain.roles &&
+          activeDomain.roles.length > 0 ? (
             <div
               style={{
                 display: 'flex',
@@ -89,9 +98,9 @@ export const HomePage: React.FC = () => {
                 marginTop: '0.5rem',
               }}
             >
-              {activeDomain.roles.map((role) => (
-                <span key={role} className="badge badge-info">
-                  {role}
+              {activeDomain.roles.split(',').map((role) => (
+                <span key={role.trim()} className="badge badge-info">
+                  {role.trim()}
                 </span>
               ))}
             </div>

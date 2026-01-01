@@ -15,10 +15,11 @@ interface AuthContextType {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
+  isSuperAdmin: boolean
   activeDomain: DomainOption | null
   availableDomains: DomainOption[]
-  login: (email: string, password: string) => Promise<void>
-  selectDomain: (domainId: number) => Promise<void>
+  login: (email: string, password: string) => Promise<{ isSuperAdmin: boolean }>
+  selectDomain: (domainId: number, accountId?: number) => Promise<void>
   logout: () => Promise<void>
   refreshAuth: () => Promise<void>
 }
@@ -40,8 +41,21 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const [activeDomain, setActiveDomain] = useState<DomainOption | null>(null)
   const [availableDomains, setAvailableDomains] = useState<DomainOption[]>([])
+
+  // Helper function to check if user has SUPER_ADMIN role
+  const checkSuperAdmin = (domains: DomainOption[]): boolean => {
+    return domains.some((domain) => {
+      // Roles come as comma-separated string from backend
+      const roles = domain.roles
+        ? domain.roles.split(',').map((r) => r.trim())
+        : []
+      console.log('Checking domain:', domain.domainName, 'roles:', roles)
+      return roles.includes('SUPER_ADMIN')
+    })
+  }
 
   // Load auth state from localStorage on mount
   useEffect(() => {
@@ -61,7 +75,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (storedDomains) {
-          setAvailableDomains(JSON.parse(storedDomains))
+          const domains = JSON.parse(storedDomains)
+          setAvailableDomains(domains)
+          setIsSuperAdmin(checkSuperAdmin(domains))
         }
       } catch (error) {
         console.error('Failed to load auth state:', error)
@@ -101,10 +117,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         JSON.stringify(data.availableDomains)
       )
 
+      // Check if user is super admin
+      const superAdmin = checkSuperAdmin(data.availableDomains)
+      console.log('🔐 Super admin check result:', superAdmin)
+      console.log('📋 Available domains:', data.availableDomains)
+      setIsSuperAdmin(superAdmin)
+
       // If domain selection is not required and there's only one domain, auto-select it
       if (!data.requireDomainSelection && data.availableDomains.length === 1) {
-        await selectDomain(data.availableDomains[0].domainId)
+        await selectDomain(
+          data.availableDomains[0].domainId,
+          userData.accountId
+        )
       }
+
+      return { isSuperAdmin: superAdmin }
     } catch (error) {
       console.error('Login failed:', error)
       throw error
@@ -113,15 +140,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
-  const selectDomain = async (domainId: number) => {
+  const selectDomain = async (domainId: number, accountId?: number) => {
     setIsLoading(true)
     try {
-      if (!user?.accountId) {
+      // Use the provided accountId or fall back to user.accountId
+      const effectiveAccountId = accountId ?? user?.accountId
+
+      if (!effectiveAccountId) {
         throw new Error('No account ID available')
       }
 
       const response = await authService.selectDomain({
-        accountId: user.accountId,
+        accountId: effectiveAccountId,
         domainId,
       })
       const data = response.data
@@ -137,14 +167,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         (d) => d.domainId === domainId
       )
       if (selectedDomain) {
-        // Parse roles from comma-separated string to array
-        const rolesArray = data.roles
-          ? data.roles.split(',').map((r) => r.trim())
-          : []
-
+        // Keep roles as string (already comes as comma-separated from backend)
         const domainWithDetails: DomainOption = {
           ...selectedDomain,
-          roles: rolesArray,
+          roles: data.roles || '',
         }
         setActiveDomain(domainWithDetails)
         localStorage.setItem('activeDomain', JSON.stringify(domainWithDetails))
@@ -201,6 +227,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     user,
     isAuthenticated: !!user,
     isLoading,
+    isSuperAdmin,
     activeDomain,
     availableDomains,
     login,

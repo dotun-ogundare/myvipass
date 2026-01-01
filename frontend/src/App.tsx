@@ -1,8 +1,8 @@
-import React from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './contexts/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 // Pages
 import { LoginPage } from './pages/LoginPage'
@@ -15,8 +15,6 @@ import { DomainDetailPage } from './pages/DomainDetailPage'
 import { AccountsPage } from './pages/AccountsPage'
 import { AccountDetailPage } from './pages/AccountDetailPage'
 import { MembershipsPage } from './pages/MembershipsPage'
-
-import './styles/global.css'
 
 // Create a client for React Query
 const queryClient = new QueryClient({
@@ -31,93 +29,95 @@ const queryClient = new QueryClient({
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
 
-            {/* Protected Routes - Require Authentication */}
-            <Route
-              path="/select-domain"
-              element={
-                <ProtectedRoute>
-                  <SelectDomainPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* Protected Routes - Require Authentication */}
+              <Route
+                path="/select-domain"
+                element={
+                  <ProtectedRoute>
+                    <SelectDomainPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <HomePage />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <HomePage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Domain Routes */}
-            <Route
-              path="/domains"
-              element={
-                <ProtectedRoute>
-                  <DomainsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/domains/new"
-              element={
-                <ProtectedRoute>
-                  <CreateDomainPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/domains/:id"
-              element={
-                <ProtectedRoute>
-                  <DomainDetailPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* Domain Routes */}
+              <Route
+                path="/domains"
+                element={
+                  <ProtectedRoute>
+                    <DomainsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/domains/new"
+                element={
+                  <ProtectedRoute>
+                    <CreateDomainPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/domains/:id"
+                element={
+                  <ProtectedRoute>
+                    <DomainDetailPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Account Routes */}
-            <Route
-              path="/accounts"
-              element={
-                <ProtectedRoute>
-                  <AccountsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/accounts/:id"
-              element={
-                <ProtectedRoute>
-                  <AccountDetailPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* Account Routes */}
+              <Route
+                path="/accounts"
+                element={
+                  <ProtectedRoute>
+                    <AccountsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/accounts/:id"
+                element={
+                  <ProtectedRoute>
+                    <AccountDetailPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Membership Routes - Require Domain Selection */}
-            <Route
-              path="/memberships"
-              element={
-                <ProtectedRoute requireDomain>
-                  <MembershipsPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* Membership Routes - Require Domain Selection */}
+              <Route
+                path="/memberships"
+                element={
+                  <ProtectedRoute requireDomain>
+                    <MembershipsPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Catch all - Redirect to home */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </QueryClientProvider>
+              {/* Catch all - Redirect to home */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }
 
