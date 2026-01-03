@@ -13,7 +13,6 @@ import {
   TableRow,
   Chip,
   IconButton,
-  Stack,
   Avatar,
   Tooltip,
   LinearProgress,
@@ -30,9 +29,11 @@ import {
   Card,
   CardContent,
   Grid,
+  Snackbar,
 } from '@mui/material'
 import {
   Add,
+  AddBusiness,
   Visibility,
   Edit,
   ToggleOn,
@@ -42,6 +43,13 @@ import {
   Event,
   People,
   Business,
+  CheckCircle,
+  ArrowUpward,
+  ArrowDownward,
+  PersonOutlined,
+  GroupOutlined,
+  BadgeOutlined,
+  ScheduleOutlined,
 } from '@mui/icons-material'
 import { useDomains } from '../hooks/useDomains'
 import { Layout } from '../components/Layout'
@@ -49,8 +57,10 @@ import { DomainStatus, type Domain } from '../types'
 import { PageLoader } from '../components/Loaders'
 import OnboardDomainDialog from '../components/OnboardDomainDialog'
 import { domainService } from '../services/domainService'
+import { useAuth } from '../contexts/AuthContext'
 
 export function DomainsPage() {
+  const { activeDomain, isSuperAdmin } = useAuth()
   const [onboardDialogOpen, setOnboardDialogOpen] = useState(false)
 
   // Edit dialog state
@@ -62,6 +72,7 @@ export function DomainsPage() {
     info: '',
     type: '',
     contactPhone: '',
+    chiefAdminEmail: '',
   })
   const [logoPreview, setLogoPreview] = useState<string>('')
   const [editLoading, setEditLoading] = useState(false)
@@ -76,15 +87,41 @@ export function DomainsPage() {
   const [viewDomain, setViewDomain] = useState<Domain | null>(null)
 
   const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+  const [snackbarOpen, setSnackbarOpen] = useState(false)
+
+  // Sorting state
+  const [sortBy, setSortBy] = useState<keyof Domain>('name')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
 
   // Temporarily use regular domains endpoint to test
   const { data, isLoading, refetch, error: queryError } = useDomains(0, 1000)
 
   // Filter out Global System Access domain (super admin's own domain)
   const allDomains = data?.data?.content || []
-  const domains = allDomains.filter(
+  const filteredDomains = allDomains.filter(
     (domain) => domain.name !== 'Global System Access'
   )
+
+  // Sort domains
+  const domains = [...filteredDomains].sort((a, b) => {
+    const aValue = a[sortBy]
+    const bValue = b[sortBy]
+
+    if (aValue === null || aValue === undefined) return 1
+    if (bValue === null || bValue === undefined) return -1
+
+    let comparison = 0
+    if (typeof aValue === 'string' && typeof bValue === 'string') {
+      comparison = aValue.localeCompare(bValue)
+    } else if (aValue < bValue) {
+      comparison = -1
+    } else if (aValue > bValue) {
+      comparison = 1
+    }
+
+    return sortOrder === 'asc' ? comparison : -comparison
+  })
 
   const getStatusColor = (
     status: DomainStatus
@@ -116,7 +153,8 @@ export function DomainsPage() {
       address: domain.address || '',
       info: domain.info || '',
       type: domain.type || '',
-      contactPhone: domain.contactPhone || '',
+      contactPhone: domain.phone || '',
+      chiefAdminEmail: domain.chiefAdminEmail || '',
     })
     setLogoPreview(domain.logoUrl || '')
     setEditDialogOpen(true)
@@ -135,15 +173,19 @@ export function DomainsPage() {
     setError('')
     try {
       const request: any = {
-        domainName: editFormData.domainName,
+        name: editFormData.domainName,
         address: editFormData.address,
-        contactPhone: editFormData.contactPhone,
+        phone: editFormData.contactPhone,
+        info: editFormData.info,
+        chiefAdminEmail: editFormData.chiefAdminEmail,
       }
       await domainService.updateDomain(selectedDomain.id, request)
       await refetch()
+      setSuccessMessage('Client updated successfully!')
+      setSnackbarOpen(true)
       handleEditClose()
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update domain')
+      setError(err.response?.data?.message || 'Failed to update client')
     } finally {
       setEditLoading(false)
     }
@@ -196,6 +238,24 @@ export function DomainsPage() {
     refetch()
   }
 
+  const handleSort = (column: keyof Domain) => {
+    if (sortBy === column) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(column)
+      setSortOrder('asc')
+    }
+  }
+
+  const renderSortIcon = (column: keyof Domain) => {
+    if (sortBy !== column) return null
+    return sortOrder === 'asc' ? (
+      <ArrowUpward fontSize="small" sx={{ ml: 0.5 }} />
+    ) : (
+      <ArrowDownward fontSize="small" sx={{ ml: 0.5 }} />
+    )
+  }
+
   if (isLoading) {
     return (
       <Layout>
@@ -210,43 +270,132 @@ export function DomainsPage() {
         sx={{ bgcolor: 'background.default', minHeight: 'calc(100vh - 64px)' }}
       >
         <Container maxWidth="xl" sx={{ py: 4 }}>
-          {/* Header */}
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            justifyContent="space-between"
-            alignItems={{ xs: 'stretch', sm: 'center' }}
-            spacing={2}
-            sx={{ mb: 4 }}
+          {/* Header Section */}
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              mb: 4,
+            }}
           >
             <Box>
-              <Typography variant="h4" fontWeight={700} gutterBottom>
-                Client Domains
+              <Typography
+                variant="h4"
+                sx={{ fontWeight: 700, mb: 0.5, color: 'text.primary' }}
+              >
+                Dashboard
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Manage all your client domains and access control
+              <Typography variant="body1" color="text.secondary">
+                Monitor system activity and manage clients
               </Typography>
             </Box>
             <Button
               variant="contained"
-              startIcon={<Add />}
-              onClick={() => setOnboardDialogOpen(true)}
               size="large"
+              startIcon={<AddBusiness />}
+              onClick={() => setOnboardDialogOpen(true)}
               sx={{
-                py: 2,
-                px: 4,
-                borderRadius: 2,
                 textTransform: 'none',
-                fontSize: '1.1rem',
-                fontWeight: 700,
-                boxShadow: 3,
+                px: 3,
+                py: 1.5,
+                borderRadius: 2,
+                boxShadow: 2,
+                bgcolor: '#1976d2',
                 '&:hover': {
-                  boxShadow: 6,
+                  bgcolor: '#1565c0',
                 },
               }}
             >
-              + Onboard Client
+              Onboard Client
             </Button>
-          </Stack>
+          </Box>
+
+          {/* Stats Cards */}
+          <Grid container spacing={3} sx={{ mb: 4 }}>
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Card
+                sx={{
+                  borderRadius: 2,
+                  boxShadow: 2,
+                  background:
+                    'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  color: 'white',
+                }}
+              >
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <Avatar sx={{ bgcolor: 'rgba(255, 255, 255, 0.2)', mr: 2 }}>
+                      <Business />
+                    </Avatar>
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Total Clients
+                    </Typography>
+                  </Box>
+                  <Typography variant="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    {domains.length}
+                  </Typography>
+                  <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                    Total registered clients
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Card sx={{ borderRadius: 2, boxShadow: 2 }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <Avatar sx={{ bgcolor: 'primary.light', mr: 2 }}>
+                      <People />
+                    </Avatar>
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Active Users
+                    </Typography>
+                  </Box>
+                  <Typography variant="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    {domains.reduce(
+                      (sum, d) => sum + (d.activeMemberCount || 0),
+                      0
+                    )}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Across all client domains
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid size={{ xs: 12, md: 4 }}>
+              <Card sx={{ borderRadius: 2, boxShadow: 2 }}>
+                <CardContent sx={{ p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                    <Avatar sx={{ bgcolor: 'success.light', mr: 2 }}>
+                      <Event />
+                    </Avatar>
+                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                      Active Status
+                    </Typography>
+                  </Box>
+                  <Typography variant="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    {domains.length > 0
+                      ? (
+                          (domains.filter(
+                            (d) => d.status === DomainStatus.ACTIVE
+                          ).length /
+                            domains.length) *
+                          100
+                        ).toFixed(0)
+                      : 0}
+                    %
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Domains currently active
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Grid>
+          </Grid>
 
           {/* Domains Table */}
           <Paper sx={{ borderRadius: 2, boxShadow: 2, overflow: 'hidden' }}>
@@ -292,14 +441,14 @@ export function DomainsPage() {
                   sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }}
                 />
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No Client Domains Yet
+                  No Clients Yet
                 </Typography>
                 <Typography
                   variant="body2"
                   color="text.secondary"
                   sx={{ mb: 3 }}
                 >
-                  Get started by onboarding your first client domain
+                  Get started by onboarding your first client
                 </Typography>
                 <Button
                   variant="contained"
@@ -323,12 +472,75 @@ export function DomainsPage() {
                 <Table>
                   <TableHead>
                     <TableRow>
-                      <TableCell sx={{ fontWeight: 600 }}>Name</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>Type</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>Start Date</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>
-                        Chief Admin
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('name')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Name
+                          {renderSortIcon('name')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('type')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Type
+                          {renderSortIcon('type')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('status')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Status
+                          {renderSortIcon('status')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('createdAt')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Start Date
+                          {renderSortIcon('createdAt')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('chiefAdminEmail')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Chief Admin
+                          {renderSortIcon('chiefAdminEmail')}
+                        </Box>
                       </TableCell>
                       <TableCell align="right" sx={{ fontWeight: 600 }}>
                         Actions
@@ -408,7 +620,7 @@ export function DomainsPage() {
                         </TableCell>
                         <TableCell>
                           <Typography variant="body2">
-                            {domain.contactEmail || '-'}
+                            {domain.chiefAdminEmail || 'Not assigned'}
                           </Typography>
                         </TableCell>
                         <TableCell align="right">
@@ -480,7 +692,7 @@ export function DomainsPage() {
       >
         <DialogTitle>
           <Typography variant="h5" fontWeight={600}>
-            Edit Domain
+            Edit {selectedDomain?.name}
           </Typography>
         </DialogTitle>
         <DialogContent dividers>
@@ -497,7 +709,7 @@ export function DomainsPage() {
               required
             />
 
-            <FormControl fullWidth>
+            <FormControl fullWidth disabled>
               <InputLabel>Type</InputLabel>
               <Select
                 value={editFormData.type}
@@ -540,6 +752,20 @@ export function DomainsPage() {
                 })
               }
               fullWidth
+            />
+
+            <TextField
+              label="Chief Administrator Email"
+              type="email"
+              value={editFormData.chiefAdminEmail}
+              onChange={(e) =>
+                setEditFormData({
+                  ...editFormData,
+                  chiefAdminEmail: e.target.value,
+                })
+              }
+              fullWidth
+              helperText="Email of the domain chief administrator. If changed, the domain will be reassigned."
             />
 
             <TextField
@@ -690,62 +916,233 @@ export function DomainsPage() {
           </Box>
         </DialogTitle>
         <DialogContent dividers>
-          {/* Domain Information */}
+          {/* Client and Admin Information - Two Columns */}
+          <Grid container spacing={3} sx={{ mb: 4 }}>
+            {/* Column 1: Client Information */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Paper sx={{ p: 2.5, height: '100%', bgcolor: 'grey.50' }}>
+                <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
+                  Client Information
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      Address
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.address || 'Not provided'}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      Created Date
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.createdAt
+                        ? formatDate(viewDomain.createdAt)
+                        : '-'}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      Contact Phone
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.phone || 'Not provided'}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      More Info
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.info || 'Not provided'}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Paper>
+            </Grid>
+
+            {/* Column 2: Client Admin Information */}
+            <Grid size={{ xs: 12, md: 6 }}>
+              <Paper sx={{ p: 2.5, height: '100%', bgcolor: 'grey.50' }}>
+                <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
+                  Client Admin Information
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      Name
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.chiefAdminName || 'Not available'}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      Email
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.chiefAdminEmail ||
+                        viewDomain?.contactEmail ||
+                        'Not available'}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mb: 0.5 }}
+                    >
+                      Phone
+                    </Typography>
+                    <Typography variant="body1" fontWeight={500}>
+                      {viewDomain?.chiefAdminPhone || 'Not available'}
+                    </Typography>
+                  </Box>
+                </Box>
+              </Paper>
+            </Grid>
+          </Grid>
+
+          {/* Usage Statistics */}
           <Box sx={{ mb: 3 }}>
             <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
-              Domain Information
+              Usage Statistics
             </Typography>
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Address
-                </Typography>
-                <Typography variant="body1">
-                  {viewDomain?.address || 'Not provided'}
-                </Typography>
+              {/* Active Accounts */}
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                <Card
+                  sx={{
+                    background:
+                      'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    color: 'white',
+                  }}
+                >
+                  <CardContent>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                      <PersonOutlined sx={{ mr: 1 }} />
+                      <Typography variant="body2">Active Accounts</Typography>
+                    </Box>
+                    <Typography variant="h4" fontWeight={700}>
+                      {viewDomain?.activeMemberCount || 0}
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9 }}>
+                      total members
+                    </Typography>
+                  </CardContent>
+                </Card>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Contact Phone
-                </Typography>
-                <Typography variant="body1">
-                  {viewDomain?.contactPhone || 'Not provided'}
-                </Typography>
+
+              {/* Admin Accounts */}
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                <Card
+                  sx={{
+                    bgcolor: 'success.light',
+                    color: 'success.contrastText',
+                  }}
+                >
+                  <CardContent>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                      <BadgeOutlined sx={{ mr: 1 }} />
+                      <Typography variant="body2">Admin Accounts</Typography>
+                    </Box>
+                    <Typography variant="h4" fontWeight={700}>
+                      -
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9 }}>
+                      administrators
+                    </Typography>
+                  </CardContent>
+                </Card>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Created Date
-                </Typography>
-                <Typography variant="body1">
-                  {viewDomain?.createdAt
-                    ? formatDate(viewDomain.createdAt)
-                    : '-'}
-                </Typography>
+
+              {/* User Accounts */}
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                <Card
+                  sx={{ bgcolor: 'info.light', color: 'info.contrastText' }}
+                >
+                  <CardContent>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                      <GroupOutlined sx={{ mr: 1 }} />
+                      <Typography variant="body2">User Accounts</Typography>
+                    </Box>
+                    <Typography variant="h4" fontWeight={700}>
+                      -
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9 }}>
+                      regular users
+                    </Typography>
+                  </CardContent>
+                </Card>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Total Members
-                </Typography>
-                <Typography variant="body1">
-                  {viewDomain?.activeMemberCount || 0}
-                </Typography>
+
+              {/* Security Accounts */}
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                <Card
+                  sx={{
+                    bgcolor: 'warning.light',
+                    color: 'warning.contrastText',
+                  }}
+                >
+                  <CardContent>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                      <BadgeOutlined sx={{ mr: 1 }} />
+                      <Typography variant="body2">Security Accounts</Typography>
+                    </Box>
+                    <Typography variant="h4" fontWeight={700}>
+                      -
+                    </Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.9 }}>
+                      security staff
+                    </Typography>
+                  </CardContent>
+                </Card>
               </Grid>
             </Grid>
           </Box>
 
-          {/* Usage Statistics */}
+          {/* Additional Metrics (Coming Soon) */}
           <Box>
             <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
-              Usage Metrics
+              Additional Metrics (Coming Soon)
             </Typography>
             <Grid container spacing={2}>
+              {/* Total Invitations */}
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
                 <Card sx={{ opacity: 0.6 }}>
                   <CardContent>
                     <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                      <Person sx={{ mr: 1, color: 'text.secondary' }} />
+                      <ScheduleOutlined
+                        sx={{ mr: 1, color: 'text.secondary' }}
+                      />
                       <Typography variant="body2" color="text.secondary">
-                        Total Members
+                        Total Invitations
                       </Typography>
                     </Box>
                     <Typography
@@ -753,12 +1150,40 @@ export function DomainsPage() {
                       fontWeight={700}
                       color="text.secondary"
                     >
-                      {viewDomain?.activeMemberCount || 0}
+                      -
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Not yet available
                     </Typography>
                   </CardContent>
                 </Card>
               </Grid>
 
+              {/* Active Appointments */}
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Card sx={{ opacity: 0.6 }}>
+                  <CardContent>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                      <Event sx={{ mr: 1, color: 'text.secondary' }} />
+                      <Typography variant="body2" color="text.secondary">
+                        Active Appointments
+                      </Typography>
+                    </Box>
+                    <Typography
+                      variant="h4"
+                      fontWeight={700}
+                      color="text.secondary"
+                    >
+                      -
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Not yet available
+                    </Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Total Visitors */}
               <Grid size={{ xs: 12, sm: 6, md: 4 }}>
                 <Card sx={{ opacity: 0.6 }}>
                   <CardContent>
@@ -773,30 +1198,10 @@ export function DomainsPage() {
                       fontWeight={700}
                       color="text.secondary"
                     >
-                      {viewDomain?.totalVisitors || 0}
-                    </Typography>
-                  </CardContent>
-                </Card>
-              </Grid>
-
-              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-                <Card sx={{ opacity: 0.6 }}>
-                  <CardContent>
-                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                      <Event sx={{ mr: 1, color: 'text.secondary' }} />
-                      <Typography variant="body2" color="text.secondary">
-                        Active Events
-                      </Typography>
-                    </Box>
-                    <Typography
-                      variant="h4"
-                      fontWeight={700}
-                      color="text.secondary"
-                    >
                       -
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Coming soon
+                      Not yet available
                     </Typography>
                   </CardContent>
                 </Card>
@@ -808,6 +1213,24 @@ export function DomainsPage() {
           <Button onClick={() => setViewDialogOpen(false)}>Close</Button>
         </DialogActions>
       </Dialog>
+
+      {/* Success Snackbar */}
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={4000}
+        onClose={() => setSnackbarOpen(false)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setSnackbarOpen(false)}
+          severity="success"
+          variant="filled"
+          icon={<CheckCircle />}
+          sx={{ width: '100%' }}
+        >
+          {successMessage}
+        </Alert>
+      </Snackbar>
     </Layout>
   )
 }

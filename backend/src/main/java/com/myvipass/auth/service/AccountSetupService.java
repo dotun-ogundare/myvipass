@@ -92,6 +92,11 @@ public class AccountSetupService {
                 .build();
 
         domainRoleRepository.save(domainRole);
+        
+        // Add role to membership's roles collection to maintain bidirectional relationship
+        savedMembership.getRoles().add(domainRole);
+        membershipRepository.save(savedMembership);
+        
         log.info("DOMAIN_CHIEF_ADMIN role assigned to membership");
 
         // Activate domain now that chief admin is set up

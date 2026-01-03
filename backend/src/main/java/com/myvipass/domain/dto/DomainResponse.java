@@ -52,6 +52,21 @@ public class DomainResponse {
     private String contactPhone;
 
     /**
+     * Domain phone number
+     */
+    private String phone;
+
+    /**
+     * Domain information/description
+     */
+    private String info;
+
+    /**
+     * Logo URL
+     */
+    private String logoUrl;
+
+    /**
      * Physical address
      */
     private String address;
@@ -85,6 +100,21 @@ public class DomainResponse {
      * Number of active members
      */
     private Long activeMemberCount;
+
+    /**
+     * Chief Admin Full Name
+     */
+    private String chiefAdminName;
+
+    /**
+     * Chief Admin Email
+     */
+    private String chiefAdminEmail;
+
+    /**
+     * Chief Admin Phone
+     */
+    private String chiefAdminPhone;
 
     /**
      * Domain creation timestamp

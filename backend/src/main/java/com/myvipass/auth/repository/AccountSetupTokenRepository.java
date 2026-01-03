@@ -17,4 +17,6 @@ public interface AccountSetupTokenRepository extends JpaRepository<AccountSetupT
     Optional<AccountSetupToken> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    Optional<AccountSetupToken> findByDomainIdAndUsed(Long domainId, boolean used);
 }

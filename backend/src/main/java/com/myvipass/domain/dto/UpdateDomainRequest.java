@@ -42,6 +42,23 @@ public class UpdateDomainRequest {
     private String contactPhone;
 
     /**
+     * Domain phone number (optional)
+     */
+    private String phone;
+
+    /**
+     * Domain information/description (optional)
+     */
+    private String info;
+
+    /**
+     * Chief Administrator Email (optional)
+     * If changed, will reassign the domain to a new chief admin
+     */
+    @Email(message = "Invalid email format")
+    private String chiefAdminEmail;
+
+    /**
      * Physical address (optional)
      */
     private String address;

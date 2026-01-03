@@ -38,20 +38,6 @@ export const domainService = {
     return response.data
   },
 
-  // Get all domains for super admin (including suspended/archived)
-  async getAllDomains(
-    page: number = 0,
-    size: number = 1000
-  ): Promise<ApiResponse<PageResponse<Domain>>> {
-    const response = await apiClient.get<ApiResponse<PageResponse<Domain>>>(
-      '/domains/all',
-      {
-        params: { page, size },
-      }
-    )
-    return response.data
-  },
-
   // Get domains by type
   async getDomainsByType(
     type: DomainType,

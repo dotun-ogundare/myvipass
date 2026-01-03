@@ -152,4 +152,18 @@ public interface DomainMembershipRepository extends JpaRepository<DomainMembersh
     @Query("SELECT COUNT(m) FROM DomainMembership m " +
            "WHERE m.domain.id = :domainId AND m.membershipStatus = 'ACTIVE'")
     long countActiveMembersByDomainId(@Param("domainId") Long domainId);
+
+    /**
+     * Finds the chief admin membership for a domain.
+     * 
+     * @param domainId Domain ID
+     * @return Optional containing chief admin membership with account
+     */
+    @Query("SELECT DISTINCT m FROM DomainMembership m " +
+           "JOIN FETCH m.account a " +
+           "JOIN FETCH m.roles r " +
+           "WHERE m.domain.id = :domainId " +
+           "AND r.role = 'DOMAIN_CHIEF_ADMIN' " +
+           "AND m.membershipStatus = 'ACTIVE'")
+    Optional<DomainMembership> findChiefAdminByDomainId(@Param("domainId") Long domainId);
 }

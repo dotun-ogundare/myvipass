@@ -122,6 +122,10 @@ export interface Domain {
   timezone?: string
   businessHours?: string
   subscriptionEnd?: string
+  // Chief admin information
+  chiefAdminName?: string
+  chiefAdminEmail?: string
+  chiefAdminPhone?: string
 }
 
 export interface CreateDomainRequest {
