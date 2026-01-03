@@ -43,21 +43,21 @@ public class SecurityAnnotations {
     public @interface RequiresSuperAdmin {}
 
     /**
-     * Requires DOMAIN_CHIEF_ADMIN role
+     * Requires DOMAIN_CHIEF_ADMIN role or SUPER_ADMIN
      */
     @Target({ElementType.METHOD, ElementType.TYPE})
     @Retention(RetentionPolicy.RUNTIME)
     @Documented
-    @PreAuthorize("hasRole('DOMAIN_CHIEF_ADMIN')")
+    @PreAuthorize("hasAnyRole('DOMAIN_CHIEF_ADMIN', 'SUPER_ADMIN')")
     public @interface RequiresDomainChiefAdmin {}
 
     /**
-     * Requires DOMAIN_ADMIN or DOMAIN_CHIEF_ADMIN role
+     * Requires DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN role
      */
     @Target({ElementType.METHOD, ElementType.TYPE})
     @Retention(RetentionPolicy.RUNTIME)
     @Documented
-    @PreAuthorize("hasAnyRole('DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PreAuthorize("hasAnyRole('DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN', 'SUPER_ADMIN')")
     public @interface RequiresDomainAdmin {}
 
     /**

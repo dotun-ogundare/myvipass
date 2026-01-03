@@ -95,24 +95,33 @@ export const DomainStatus = {
 export type DomainStatus = (typeof DomainStatus)[keyof typeof DomainStatus]
 
 export interface Domain {
-  domainId: number
-  domainName: string
-  domainType: DomainType
+  id: number
+  name: string
+  type: DomainType
   status: DomainStatus
   address: string
   city: string
   state: string
   country: string
-  zipCode?: string
   contactEmail: string
   contactPhone?: string
-  timezone: string
-  businessHours?: string
-  totalMembers: number
-  totalVisitors: number
+  eventStartDate?: string
+  eventEndDate?: string
+  activeMemberCount: number
   createdAt: string
-  updatedAt: string
-  createdBy: string
+  // UI-only fields (may not be in all responses)
+  logoUrl?: string
+  sector?: string
+  phone?: string
+  info?: string
+  updatedAt?: string
+  createdBy?: string
+  totalMembers?: number
+  totalVisitors?: number
+  zipCode?: string
+  timezone?: string
+  businessHours?: string
+  subscriptionEnd?: string
 }
 
 export interface CreateDomainRequest {
@@ -140,6 +149,16 @@ export interface UpdateDomainRequest {
   contactPhone?: string
   timezone?: string
   businessHours?: string
+}
+
+export interface DomainOnboardingRequest {
+  domainName: string
+  adminEmail: string
+  address?: string
+  info?: string
+  type?: string
+  contactPhone?: string
+  sector?: string
 }
 
 // Account Types
@@ -237,6 +256,21 @@ export interface MembershipProfile {
   profileOfficeLocation?: string
   profileBio?: string
   profileSkills?: string[]
+  updatedAt: string
+}
+
+// User Types (for organization users)
+export interface User {
+  id: string
+  domainId?: string
+  domainName?: string
+  fullName: string
+  email: string
+  phone?: string
+  role: string
+  department?: string
+  status: string
+  createdAt: string
   updatedAt: string
 }
 

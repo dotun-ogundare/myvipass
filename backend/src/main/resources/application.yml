@@ -40,20 +40,20 @@ spring:
     validate-on-migrate: true
 
   mail:
-    host: smtp.gmail.com
-    port: 587
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    host: ${MAIL_HOST:mail.smaragd.team}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:myvipass@smaragd.team}
+    password: ${MAIL_PASSWORD:2025viPass321}
     properties:
       mail:
         smtp:
           auth: true
-          starttls:
+          ssl:
             enable: true
-            required: true
-          connectiontimeout: 5000
-          timeout: 5000
-          writetimeout: 5000
+          socketFactory:
+            class: javax.net.ssl.SSLSocketFactory
+            port: 465
+    default-encoding: UTF-8
 
 server:
   port: 8080
@@ -89,6 +89,17 @@ vipass:
   sms:
     code-length: 6
     expiration-minutes: 30
+
+  file:
+    upload-dir: ${FILE_UPLOAD_DIR:uploads/logos}
+    max-file-size: 2MB
+    allowed-extensions: jpg,jpeg,png,gif
+
+  domain:
+    onboarding:
+      token-validity-hours: 72 # 3 days
+      setup-url: ${SETUP_URL:http://localhost:5173/setup-password}
+      base-url: ${APP_BASE_URL:http://localhost:3000}
 
 # Swagger/OpenAPI Configuration
 springdoc:

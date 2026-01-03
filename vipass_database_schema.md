@@ -1,4 +1,3 @@
-
 # ViPass – Database Schema (Full and Detailed)
 
 This document defines the complete database schema for ViPass, a multi-tenant, multi-domain access control system.
@@ -25,6 +24,7 @@ and all data access must be constrained by domain_id.
 Represents a real human user who can authenticate into the system.
 
 Columns:
+
 - id: Primary key.
 - email: Globally unique email address used for authentication.
 - password_hash: Secure hash of the user’s password.
@@ -42,6 +42,7 @@ Columns:
 Represents a tenant in the system. A domain may be an Estate, an Organization, or an Event.
 
 Columns:
+
 - id: Primary key.
 - name: Official name of the domain.
 - type: Category of the domain (ESTATE, ORGANIZATION, EVENT).
@@ -62,6 +63,7 @@ Columns:
 Defines the relationship between an account and a domain.
 
 Columns:
+
 - id: Primary key.
 - account_id: Reference to the account that belongs to the domain.
 - domain_id: Reference to the domain.
@@ -71,6 +73,7 @@ Columns:
 - updated_at: Timestamp of last update.
 
 Constraints:
+
 - Unique combination of account_id and domain_id.
 
 ---
@@ -80,6 +83,7 @@ Constraints:
 Assigns a role to a domain membership.
 
 Columns:
+
 - id: Primary key.
 - membership_id: Reference to domain_membership.
 - role: Role within the domain (DOMAIN_CHIEF_ADMIN, DOMAIN_ADMIN, DOMAIN_USER, DOMAIN_SECURITY_CONTROL).
@@ -91,6 +95,7 @@ Columns:
 Stores domain-specific professional or contextual information.
 
 Columns:
+
 - id: Primary key.
 - membership_id: Reference to domain_membership.
 - division: Division within the domain.
@@ -105,6 +110,7 @@ Columns:
 Represents a visitor invited into a domain.
 
 Columns:
+
 - id: Primary key.
 - domain_id: Domain the visitor belongs to.
 - full_name: Visitor’s full name.
@@ -122,6 +128,7 @@ Columns:
 Represents a scheduled visit.
 
 Columns:
+
 - id: Primary key.
 - domain_id: Domain under which the appointment exists.
 - host_membership_id: Domain membership of the host.
@@ -152,6 +159,7 @@ Columns:
 Tracks access events for appointments.
 
 Columns:
+
 - id: Primary key.
 - appointment_id: Appointment being accessed.
 - check_in_time: Timestamp when visitor entered.
@@ -168,6 +176,7 @@ Columns:
 Records security observations and conduct assessments.
 
 Columns:
+
 - id: Primary key.
 - appointment_id: Related appointment.
 - conduct: Behavior assessment (NORMAL or BAD or ALARM).
@@ -188,14 +197,16 @@ sender_membership_id: sender
 target_audience: SECURITY_ONLY or ADMIN_ONLY or USERS_ONLY or ALL
 subject: message subject
 message_body: content
-created_at: 
+created_at:
 
 ---
+
 ## audit_log
 
 Provides a complete audit trail of sensitive operations.
 
 Columns:
+
 - id: Primary key.
 - domain_id: Domain context of the action.
 - actor_membership_id: Domain membership performing the action.
@@ -212,6 +223,7 @@ Columns:
 Tracks all key events in lifecycle of an appointment
 
 Columns:
+
 - id: Primary key.
 - domain_id: Domain where the appointment exist
 - appointment_id: references the appointment
@@ -221,4 +233,5 @@ Columns:
 - event_note: optional human-readable context
 
 ---
+
 End of Database Schema Document.

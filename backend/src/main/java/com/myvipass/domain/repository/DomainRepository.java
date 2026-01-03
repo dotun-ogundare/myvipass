@@ -99,6 +99,14 @@ public interface DomainRepository extends JpaRepository<Domain, Long> {
     Page<Domain> searchByName(@Param("name") String name, Pageable pageable);
 
     /**
+     * Finds domain by exact name.
+     * 
+     * @param name Domain name
+     * @return Optional containing domain if found
+     */
+    Optional<Domain> findByName(String name);
+
+    /**
      * Counts domains by type.
      * 
      * @param type Domain type

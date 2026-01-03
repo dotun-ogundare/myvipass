@@ -1,9 +1,11 @@
 package com.myvipass.auth.controller;
 
+import com.myvipass.auth.dto.CompleteAccountSetupRequest;
 import com.myvipass.auth.dto.DomainSelectionRequest;
 import com.myvipass.auth.dto.LoginRequest;
 import com.myvipass.auth.dto.LoginResponse;
 import com.myvipass.auth.dto.TokenResponse;
+import com.myvipass.auth.service.AccountSetupService;
 import com.myvipass.auth.service.AuthenticationService;
 import com.myvipass.common.dto.ApiResponse;
 import com.myvipass.common.security.DomainContext;
@@ -37,6 +39,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthenticationService authenticationService;
+    private final AccountSetupService accountSetupService;
 
     /**
      * Authenticate user with email and password.
@@ -125,6 +128,28 @@ public class AuthController {
         
         return ResponseEntity.ok(ApiResponse.success(
             "Logout successful."
+        ));
+    }
+
+    /**
+     * Complete account setup for chief admin after domain onboarding.
+     * 
+     * <p>This is a public endpoint that allows a chief admin to complete their
+     * account setup using the token sent via email. Creates the account,
+     * assigns DOMAIN_CHIEF_ADMIN role, and activates the domain.</p>
+     * 
+     * @param request account setup details with token
+     * @return success message
+     */
+    @PostMapping("/complete-setup")
+    public ResponseEntity<ApiResponse<Void>> completeAccountSetup(
+            @Valid @RequestBody CompleteAccountSetupRequest request) {
+        log.info("Account setup completion request");
+        
+        accountSetupService.completeAccountSetup(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Account setup completed successfully. You can now login."
         ));
     }
 }

@@ -63,7 +63,7 @@ public class SecurityConfig {
                 exception.authenticationEntryPoint(jwtAuthenticationEntryPoint))
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
-                .requestMatchers("/auth/login", "/auth/select-domain").permitAll()
+                .requestMatchers("/auth/login", "/auth/select-domain", "/auth/complete-setup").permitAll()
                 .requestMatchers("/health", "/actuator/health").permitAll()
                 .requestMatchers("/bootstrap/**").permitAll()
                 

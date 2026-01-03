@@ -1,0 +1,377 @@
+import { useState } from 'react'
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Button,
+  Alert,
+  CircularProgress,
+  Box,
+  IconButton,
+  Typography,
+  InputAdornment,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Stack,
+} from '@mui/material'
+import {
+  CloudUploadOutlined,
+  CloseOutlined,
+  BusinessOutlined,
+  EmailOutlined,
+  PhoneOutlined,
+  LocationOnOutlined,
+  InfoOutlined,
+  CategoryOutlined,
+} from '@mui/icons-material'
+import { domainService } from '../services/domainService'
+import type { DomainOnboardingRequest } from '../types'
+
+interface OnboardDomainDialogProps {
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+}
+
+export default function OnboardDomainDialog({
+  open,
+  onClose,
+  onSuccess,
+}: OnboardDomainDialogProps) {
+  const [formData, setFormData] = useState<DomainOnboardingRequest>({
+    domainName: '',
+    adminEmail: '',
+    address: '',
+    info: '',
+    type: '',
+    contactPhone: '',
+    sector: '',
+  })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+
+  const handleChange =
+    (field: keyof DomainOnboardingRequest) =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setFormData({ ...formData, [field]: e.target.value })
+      setError('')
+    }
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        setError('Please select a valid image file')
+        return
+      }
+      // Validate file size (max 2MB)
+      if (file.size > 2 * 1024 * 1024) {
+        setError('Logo file size must be less than 2MB')
+        return
+      }
+      setLogoFile(file)
+      setError('')
+    }
+  }
+
+  const handleSubmit = async () => {
+    // Validation
+    if (!formData.domainName.trim()) {
+      setError('Domain name is required')
+      return
+    }
+    if (!formData.adminEmail.trim()) {
+      setError('Admin email is required')
+      return
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.adminEmail)) {
+      setError('Please enter a valid email address')
+      return
+    }
+
+    setLoading(true)
+    setError('')
+
+    try {
+      const response = await domainService.onboardDomain(formData, logoFile)
+      setSuccess(
+        `Domain "${response.data.domainName}" onboarded successfully!`
+      )
+
+      // Reset form after 2 seconds and close
+      setTimeout(() => {
+        setFormData({
+          domainName: '',
+          adminEmail: '',
+          address: '',
+          info: '',
+          type: '',
+          contactPhone: '',
+          sector: '',
+        })
+        setLogoFile(null)
+        setSuccess('')
+        onSuccess()
+        onClose()
+      }, 2000)
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to onboard domain')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleClose = () => {
+    if (!loading) {
+      setFormData({
+        domainName: '',
+        adminEmail: '',
+        address: '',
+        info: '',
+        type: '',
+        contactPhone: '',
+        sector: '',
+      })
+      setLogoFile(null)
+      setError('')
+      setSuccess('')
+      onClose()
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="md"
+      fullWidth
+      PaperProps={{
+        sx: {
+          borderRadius: 2,
+        },
+      }}
+    >
+      <DialogTitle
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          pb: 1,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <BusinessOutlined color="primary" />
+          <Typography variant="h6">Onboard New Domain</Typography>
+        </Box>
+        <IconButton onClick={handleClose} disabled={loading} size="small">
+          <CloseOutlined />
+        </IconButton>
+      </DialogTitle>
+
+      <DialogContent dividers>
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+        {success && (
+          <Alert severity="success" sx={{ mb: 2 }}>
+            {success}
+          </Alert>
+        )}
+
+        <Stack spacing={2.5}>
+          <TextField
+            required
+            fullWidth
+            label="Domain Name"
+            value={formData.domainName}
+            onChange={handleChange('domainName')}
+            disabled={loading}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <BusinessOutlined color="action" />
+                </InputAdornment>
+              ),
+            }}
+            helperText="Enter the full name of the organization/domain"
+          />
+
+          <Stack direction="row" spacing={2}>
+            <TextField
+              required
+              fullWidth
+              label="Admin Email"
+              type="email"
+              value={formData.adminEmail}
+              onChange={handleChange('adminEmail')}
+              disabled={loading}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <EmailOutlined color="action" />
+                  </InputAdornment>
+                ),
+              }}
+              helperText="Admin will receive login credentials"
+            />
+
+            <TextField
+              fullWidth
+              label="Contact Phone"
+              value={formData.contactPhone}
+              onChange={handleChange('contactPhone')}
+              disabled={loading}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <PhoneOutlined color="action" />
+                  </InputAdornment>
+                ),
+              }}
+              helperText="Primary contact number"
+            />
+          </Stack>
+
+          <TextField
+            fullWidth
+            label="Domain Address"
+            value={formData.address}
+            onChange={handleChange('address')}
+            disabled={loading}
+            multiline
+            rows={2}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <LocationOnOutlined color="action" />
+                </InputAdornment>
+              ),
+            }}
+            helperText="Physical location of the domain"
+          />
+
+          <Stack direction="row" spacing={2}>
+            <FormControl fullWidth disabled={loading}>
+              <InputLabel>Type</InputLabel>
+              <Select
+                value={formData.type}
+                onChange={(e) =>
+                  setFormData({ ...formData, type: e.target.value })
+                }
+                label="Type"
+                startAdornment={
+                  <InputAdornment position="start">
+                    <CategoryOutlined color="action" />
+                  </InputAdornment>
+                }
+              >
+                <MenuItem value="ESTATE">Estate</MenuItem>
+                <MenuItem value="ORGANIZATION">Organization</MenuItem>
+                <MenuItem value="EVENT">Event</MenuItem>
+              </Select>
+            </FormControl>
+
+            <Box sx={{ width: '100%' }}>
+              <Button
+                fullWidth
+                variant="outlined"
+                component="label"
+                startIcon={<CloudUploadOutlined />}
+                disabled={loading}
+                sx={{
+                  height: '56px',
+                  textTransform: 'none',
+                  borderStyle: 'dashed',
+                }}
+              >
+                {logoFile ? logoFile.name : 'Upload Logo'}
+                <input
+                  type="file"
+                  hidden
+                  accept="image/*"
+                  onChange={handleLogoChange}
+                />
+              </Button>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ mt: 0.5, display: 'block' }}
+              >
+                Max 2MB, PNG/JPG preferred
+              </Typography>
+              {logoFile && (
+                <Box
+                  component="img"
+                  src={URL.createObjectURL(logoFile)}
+                  alt="Logo Preview"
+                  sx={{
+                    mt: 2,
+                    width: 100,
+                    height: 100,
+                    objectFit: 'contain',
+                    borderRadius: 1,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    p: 1,
+                  }}
+                />
+              )}
+            </Box>
+          </Stack>
+
+          <TextField
+            fullWidth
+            label="Domain Info"
+            value={formData.info}
+            onChange={handleChange('info')}
+            disabled={loading}
+            multiline
+            rows={3}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment
+                  position="start"
+                  sx={{ alignSelf: 'flex-start', mt: 1.5 }}
+                >
+                  <InfoOutlined color="action" />
+                </InputAdornment>
+              ),
+            }}
+            placeholder="Brief description, mission statement, or any other relevant information"
+            helperText="Additional details about the domain"
+          />
+        </Stack>
+      </DialogContent>
+
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button
+          onClick={handleClose}
+          disabled={loading}
+          sx={{ textTransform: 'none' }}
+        >
+          Cancel
+        </Button>
+        <Button
+          onClick={handleSubmit}
+          variant="contained"
+          disabled={loading}
+          startIcon={
+            loading ? <CircularProgress size={16} /> : <BusinessOutlined />
+          }
+          sx={{ textTransform: 'none', minWidth: 140 }}
+        >
+          {loading ? 'Onboarding...' : 'Onboard Domain'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  )
+}

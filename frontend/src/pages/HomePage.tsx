@@ -1,6 +1,7 @@
 import React from 'react'
 import { Layout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
+import { DomainsPage } from './DomainsPage'
 
 export const HomePage: React.FC = () => {
   const { user, activeDomain, isLoading, isSuperAdmin } = useAuth()
@@ -21,6 +22,11 @@ export const HomePage: React.FC = () => {
         </div>
       </Layout>
     )
+  }
+
+  // Super admin sees domains management on home page
+  if (isSuperAdmin) {
+    return <DomainsPage />
   }
 
   return (

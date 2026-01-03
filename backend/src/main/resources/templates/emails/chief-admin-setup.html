@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Complete Your Account Setup - ViPass</title>
+    <style>
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+        background-color: #f4f4f4;
+      }
+      .container {
+        background-color: #ffffff;
+        border-radius: 8px;
+        padding: 40px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .header {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+      .logo {
+        font-size: 32px;
+        font-weight: bold;
+        color: #1976d2;
+        margin-bottom: 10px;
+      }
+      h1 {
+        color: #1976d2;
+        font-size: 24px;
+        margin-bottom: 20px;
+      }
+      .content {
+        margin-bottom: 30px;
+      }
+      .domain-info {
+        background-color: #f8f9fa;
+        border-left: 4px solid #1976d2;
+        padding: 15px;
+        margin: 20px 0;
+      }
+      .button {
+        display: inline-block;
+        padding: 14px 32px;
+        background-color: #1976d2;
+        color: #ffffff;
+        text-decoration: none;
+        border-radius: 4px;
+        font-weight: bold;
+        text-align: center;
+        margin: 20px 0;
+      }
+      .button:hover {
+        background-color: #1565c0;
+      }
+      .expiry-notice {
+        background-color: #fff3cd;
+        border: 1px solid #ffc107;
+        border-radius: 4px;
+        padding: 12px;
+        margin: 20px 0;
+        color: #856404;
+      }
+      .footer {
+        margin-top: 30px;
+        padding-top: 20px;
+        border-top: 1px solid #e0e0e0;
+        font-size: 12px;
+        color: #666;
+        text-align: center;
+      }
+      .link-fallback {
+        word-break: break-all;
+        color: #1976d2;
+        margin-top: 10px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div class="logo">ViPass</div>
+        <p style="color: #666; margin: 0">Secure Access Control System</p>
+      </div>
+
+      <h1>Welcome to ViPass!</h1>
+
+      <div class="content">
+        <p>Hello,</p>
+
+        <p>
+          You have been designated as the
+          <strong>Chief Administrator</strong> for the following organization:
+        </p>
+
+        <div class="domain-info">
+          <strong th:text="${domainName}">Organization Name</strong>
+        </div>
+
+        <p>
+          To complete your account setup and start managing your organization's
+          access control system, please click the button below:
+        </p>
+
+        <div style="text-align: center">
+          <a th:href="${setupUrl}" class="button">Complete Account Setup</a>
+        </div>
+
+        <div class="expiry-notice">
+          ⏱️ <strong>Important:</strong> This setup link will expire in
+          <span th:text="${validityHours}">72</span> hours. Please complete your
+          registration before then.
+        </div>
+
+        <p>
+          If the button above doesn't work, you can copy and paste the following
+          link into your browser:
+        </p>
+        <div class="link-fallback">
+          <a th:href="${setupUrl}" th:text="${setupUrl}">Setup URL</a>
+        </div>
+
+        <p style="margin-top: 30px">During setup, you will be asked to:</p>
+        <ul>
+          <li>Create your secure password</li>
+          <li>Provide your full name</li>
+          <li>Add your contact phone number (optional)</li>
+        </ul>
+
+        <p>
+          Once your account is active, you'll have full administrative
+          privileges to:
+        </p>
+        <ul>
+          <li>Manage organization members and their roles</li>
+          <li>Configure access control settings</li>
+          <li>Generate and manage QR codes</li>
+          <li>View access logs and analytics</li>
+        </ul>
+      </div>
+
+      <div class="footer">
+        <p>
+          If you did not expect this email or believe it was sent in error,
+          please disregard it.
+        </p>
+        <p>This is an automated message from ViPass Access Control System.</p>
+        <p style="margin-top: 10px">© 2025 ViPass. All rights reserved.</p>
+      </div>
+    </div>
+  </body>
+</html>

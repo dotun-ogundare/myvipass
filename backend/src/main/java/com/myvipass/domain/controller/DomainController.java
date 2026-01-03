@@ -4,8 +4,11 @@ import com.myvipass.common.dto.ApiResponse;
 import com.myvipass.common.dto.PageResponse;
 import com.myvipass.common.enums.DomainType;
 import com.myvipass.domain.dto.CreateDomainRequest;
+import com.myvipass.domain.dto.DomainOnboardingRequest;
+import com.myvipass.domain.dto.DomainOnboardingResponse;
 import com.myvipass.domain.dto.DomainResponse;
 import com.myvipass.domain.dto.UpdateDomainRequest;
+import com.myvipass.domain.service.DomainOnboardingService;
 import com.myvipass.domain.service.DomainService;
 import com.myvipass.common.security.SecurityAnnotations.RequiresDomainChiefAdmin;
 import com.myvipass.common.security.SecurityAnnotations.RequiresSuperAdmin;
@@ -17,8 +20,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -46,6 +51,7 @@ import java.util.List;
 public class DomainController {
 
     private final DomainService domainService;
+    private final DomainOnboardingService domainOnboardingService;
 
     /**
      * Create a new domain.
@@ -66,6 +72,31 @@ public class DomainController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Domain created successfully.", response));
+    }
+
+    /**
+     * Onboard a new client/domain with chief admin setup.
+     * 
+     * <p>Only SUPER_ADMIN can onboard domains. This creates the domain,
+     * generates a setup token, and sends an email to the chief admin to complete their account setup.</p>
+     * 
+     * @param request domain onboarding details (JSON)
+     * @param logoFile optional logo file
+     * @return onboarding response with domain and admin details
+     */
+    @RequiresSuperAdmin
+    @PostMapping(value = "/onboard", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DomainOnboardingResponse>> onboardDomain(
+            @Valid @RequestPart("data") DomainOnboardingRequest request,
+            @RequestPart(value = "logo", required = false) MultipartFile logoFile) {
+        log.info("Onboard domain request: {} with admin email: {}", 
+                request.getDomainName(), request.getAdminEmail());
+        
+        DomainOnboardingResponse response = domainOnboardingService.onboardDomain(request, logoFile);
+        
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Domain onboarded successfully. Setup email sent.", response));
     }
 
     /**
@@ -101,6 +132,25 @@ public class DomainController {
         log.info("Get all active domains request");
         
         Page<DomainResponse> page = domainService.getAllActiveDomains(pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
+    }
+
+    /**
+     * Get all domains (including inactive) for super admin dashboard.
+     * 
+     * <p>Only SUPER_ADMIN can view all domains including inactive ones.</p>
+     * 
+     * @param pageable pagination parameters
+     * @return page of all domains
+     */
+    @RequiresSuperAdmin
+    @GetMapping("/all")
+    public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> getAllDomains(
+            @PageableDefault(size = 1000) Pageable pageable) {
+        log.info("Get all domains request (including inactive)");
+        
+        Page<DomainResponse> page = domainService.getAllDomainsWithPagination(pageable);
         
         return ResponseEntity.ok(ApiResponse.success(PageResponse.from(page)));
     }

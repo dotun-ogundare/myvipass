@@ -1,16 +1,29 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { Menu, MenuItem, IconButton, Avatar } from '@mui/material'
+import { AccountCircle } from '@mui/icons-material'
 import '../styles/global.css'
 
 export const Navbar: React.FC = () => {
   const { user, activeDomain, logout } = useAuth()
   const navigate = useNavigate()
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 
   const handleLogout = async () => {
     await logout()
     navigate('/login')
   }
+
+  const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget)
+  }
+
+  const handleMenuClose = () => {
+    setAnchorEl(null)
+  }
+
+  const isSuperAdmin = activeDomain?.domainName === 'Global System Access'
 
   return (
     <nav style={navStyle}>
@@ -22,20 +35,65 @@ export const Navbar: React.FC = () => {
         <div style={menuStyle}>
           {user && (
             <>
-              <Link to="/domains" style={linkStyle}>
-                Domains
-              </Link>
+              {!isSuperAdmin && (
+                <Link to="/domains" style={linkStyle}>
+                  Domains
+                </Link>
+              )}
               <Link to="/accounts" style={linkStyle}>
                 Accounts
               </Link>
-              {activeDomain && (
+              {activeDomain && !isSuperAdmin && (
                 <Link to="/memberships" style={linkStyle}>
                   Memberships
                 </Link>
               )}
 
               <div style={userInfoStyle}>
-                {activeDomain && (
+                {isSuperAdmin && (
+                  <>
+                    <IconButton onClick={handleMenuOpen} size="small">
+                      <AccountCircle />
+                    </IconButton>
+                    <Menu
+                      anchorEl={anchorEl}
+                      open={Boolean(anchorEl)}
+                      onClose={handleMenuClose}
+                      anchorOrigin={{
+                        vertical: 'bottom',
+                        horizontal: 'right',
+                      }}
+                      transformOrigin={{
+                        vertical: 'top',
+                        horizontal: 'right',
+                      }}
+                    >
+                      <MenuItem disabled>
+                        <div style={{ padding: '8px' }}>
+                          <div style={{ fontWeight: 600, marginBottom: '4px' }}>
+                            My Account
+                          </div>
+                          <div
+                            style={{ fontSize: '0.875rem', color: '#64748b' }}
+                          >
+                            Domain: Global System Access
+                          </div>
+                          <div
+                            style={{ fontSize: '0.875rem', color: '#64748b' }}
+                          >
+                            Role: Super Admin
+                          </div>
+                          <div
+                            style={{ fontSize: '0.875rem', color: '#64748b' }}
+                          >
+                            Email: {user.email}
+                          </div>
+                        </div>
+                      </MenuItem>
+                    </Menu>
+                  </>
+                )}
+                {!isSuperAdmin && activeDomain && (
                   <span style={domainBadgeStyle}>
                     {activeDomain.domainName}
                   </span>

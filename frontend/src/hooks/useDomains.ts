@@ -13,6 +13,13 @@ export const useDomains = (page: number = 0, size: number = 20) => {
   })
 }
 
+export const useAllDomains = (page: number = 0, size: number = 1000) => {
+  return useQuery({
+    queryKey: ['domains', 'all', page, size],
+    queryFn: () => domainService.getAllDomains(page, size),
+  })
+}
+
 export const useDomain = (domainId: number) => {
   return useQuery({
     queryKey: ['domain', domainId],

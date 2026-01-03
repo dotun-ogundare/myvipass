@@ -1,0 +1,276 @@
+package com.myvipass.messaging.service;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+/**
+ * Email service for sending notifications.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class EmailService {
+
+    private final JavaMailSender mailSender;
+
+    /**
+     * Send HTML email.
+     */
+    @Async
+    public void sendHtmlEmail(String to, String subject, String htmlContent) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setFrom("myvipass@smaragd.team");
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Email sent successfully to: {}", to);
+        } catch (MessagingException e) {
+            log.error("Failed to send email to: {}", to, e);
+            throw new RuntimeException("Failed to send email", e);
+        }
+    }
+
+    /**
+     * Send account setup notification to chief admin.
+     */
+    @Async
+    public void sendChiefAdminSetupEmail(String email, String domainName, String setupUrl, String validityHours) {
+        log.info("Sending chief admin setup email to: {} for domain: {}", email, domainName);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Complete Your Account Setup - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Access Control</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Welcome to ViPass!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Your organization <strong style="color: #667eea;">%s</strong> has been successfully onboarded to ViPass. 
+                                            You've been designated as the Chief Administrator.
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 30px 0; font-size: 16px;">
+                                            To complete your account setup and gain access to your domain, please click the button below:
+                                        </p>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="%s" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Complete Account Setup</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #999999; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            Or copy and paste this link into your browser:<br>
+                                            <a href="%s" style="color: #667eea; word-break: break-all;">%s</a>
+                                        </p>
+                                        
+                                        <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #856404; margin: 0; font-size: 14px;">
+                                                <strong>⚠️ Important:</strong> This link will expire in <strong>%s hours</strong>. 
+                                                Please complete your setup as soon as possible.
+                                            </p>
+                                        </div>
+                                        
+                                        <div style="border-top: 2px solid #f0f0f0; margin: 30px 0; padding-top: 30px;">
+                                            <h3 style="color: #333333; margin: 0 0 15px 0; font-size: 18px;">What's Next?</h3>
+                                            <ul style="color: #666666; line-height: 1.8; margin: 0; padding-left: 20px;">
+                                                <li>Complete your account setup with a secure password</li>
+                                                <li>Access your domain dashboard</li>
+                                                <li>Invite team members and assign roles</li>
+                                                <li>Configure security settings and access rules</li>
+                                                <li>Start managing visitor appointments</li>
+                                            </ul>
+                                        </div>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 30px; text-align: center; border-top: 1px solid #e9ecef;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 14px;">
+                                            Questions? Contact us at <a href="mailto:support@myvipass.com" style="color: #667eea; text-decoration: none;">support@myvipass.com</a>
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            © 2026 ViPass Access Control. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """, domainName, setupUrl, setupUrl, setupUrl, validityHours);
+
+        sendHtmlEmail(
+            email,
+            "Complete Your Account Setup - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
+     * Send notification to existing admin about new domain assignment.
+     */
+    @Async
+    public void sendExistingAdminDomainNotification(String email, String fullName, String domainName) {
+        log.info("Sending domain assignment notification to existing admin: {} for domain: {}", email, domainName);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>New Domain Access - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Access Control</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">New Domain Access Granted!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Hello <strong>%s</strong>,
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            You have been added as the <strong style="color: #667eea;">Chief Administrator</strong> for the organization:
+                                        </p>
+                                        
+                                        <div style="background: linear-gradient(135deg, #f5f7fa 0%%, #c3cfe2 100%%); border-left: 4px solid #667eea; padding: 20px; margin: 25px 0; border-radius: 4px;">
+                                            <p style="color: #333333; margin: 0; font-size: 18px; font-weight: 600;">%s</p>
+                                        </div>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            <strong>You can access this new domain using your existing credentials.</strong> Simply log in to your ViPass account, and the new domain will appear in your domain selection list.
+                                        </p>
+                                        
+                                        <div style="background-color: #e8f5e9; border-left: 4px solid #4caf50; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #2e7d32; margin: 0 0 10px 0; font-size: 14px; font-weight: 600;">
+                                                ✓ No password reset needed
+                                            </p>
+                                            <p style="color: #2e7d32; margin: 0 0 10px 0; font-size: 14px; font-weight: 600;">
+                                                ✓ Use your current login credentials
+                                            </p>
+                                            <p style="color: #2e7d32; margin: 0; font-size: 14px; font-weight: 600;">
+                                                ✓ Select the new domain after login
+                                            </p>
+                                        </div>
+                                        
+                                        <h3 style="color: #333333; margin: 30px 0 15px 0; font-size: 18px;">Your Administrative Privileges</h3>
+                                        <ul style="color: #666666; line-height: 1.8; margin: 0 0 20px 0; font-size: 15px; padding-left: 20px;">
+                                            <li>Manage organization members and their roles</li>
+                                            <li>Configure access control settings</li>
+                                            <li>Generate and manage QR codes</li>
+                                            <li>View access logs and analytics</li>
+                                            <li>Full administrative control over the domain</li>
+                                        </ul>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="http://localhost:5173/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 20px 30px; text-align: center; border-top: 1px solid #e0e0e0;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 12px;">
+                                            If you have any questions or did not expect this notification, please contact your system administrator.
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control System.
+                                        </p>
+                                        <p style="color: #999999; margin: 10px 0 0 0; font-size: 12px;">
+                                            © 2026 ViPass. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            domainName
+        );
+
+        sendHtmlEmail(
+            email,
+            "New Domain Access Granted - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
+     * Send a simple plain text email.
+     */
+    @Async
+    public void sendSimpleEmail(String to, String subject, String body) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setFrom("myvipass@smaragd.team");
+            helper.setText(body, false);
+
+            mailSender.send(message);
+            log.info("Simple email sent successfully to: {}", to);
+        } catch (MessagingException e) {
+            log.error("Failed to send simple email to: {}", to, e);
+            throw new RuntimeException("Failed to send email", e);
+        }
+    }
+}

@@ -21,6 +21,7 @@ public interface DomainMapper {
      * Map Domain entity to DomainResponse DTO
      */
     @Mapping(target = "activeMemberCount", ignore = true)
+    @Mapping(source = "domainStatus", target = "status")
     DomainResponse toResponse(Domain domain);
 
     /**

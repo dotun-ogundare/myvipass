@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,13 +87,64 @@ public class DomainService {
 
     /**
      * Get all active domains with pagination.
+     * For SUPER_ADMIN, returns all domains regardless of status.
+     * For other users, returns only active domains.
      * 
      * @param pageable pagination parameters
-     * @return page of active domains
+     * @return page of domains
      */
     @Transactional(readOnly = true)
     public Page<DomainResponse> getAllActiveDomains(Pageable pageable) {
-        return domainRepository.findAllActive(pageable)
+        // Check if current user is SUPER_ADMIN
+        boolean isSuperAdmin = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        
+        Page<Domain> domainPage;
+        if (isSuperAdmin) {
+            // Super admin sees all domains including suspended/archived
+            domainPage = domainRepository.findAll(pageable);
+        } else {
+            // Regular users only see active domains
+            domainPage = domainRepository.findAllActive(pageable);
+        }
+        
+        return domainPage.map(domain -> {
+            DomainResponse response = domainMapper.toResponse(domain);
+            response.setActiveMemberCount(
+                membershipRepository.countActiveMembersByDomainId(domain.getId())
+            );
+            return response;
+        });
+    }
+
+    /**
+     * Get all domains (including inactive) for super admin.
+     * 
+     * @return list of all domains
+     */
+    @Transactional(readOnly = true)
+    public List<DomainResponse> getAllDomains() {
+        return domainRepository.findAll().stream()
+                .map(domain -> {
+                    DomainResponse response = domainMapper.toResponse(domain);
+                    response.setActiveMemberCount(
+                        membershipRepository.countActiveMembersByDomainId(domain.getId())
+                    );
+                    return response;
+                })
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Get all domains with pagination (including inactive) for super admin.
+     * 
+     * @param pageable pagination parameters
+     * @return page of all domains
+     */
+    @Transactional(readOnly = true)
+    public Page<DomainResponse> getAllDomainsWithPagination(Pageable pageable) {
+        return domainRepository.findAll(pageable)
                 .map(domain -> {
                     DomainResponse response = domainMapper.toResponse(domain);
                     response.setActiveMemberCount(
@@ -201,6 +253,7 @@ public class DomainService {
 
     /**
      * Suspend a domain (SUPER_ADMIN only).
+     * Cannot suspend the Global System Access domain.
      * 
      * @param domainId domain ID
      */
@@ -210,6 +263,11 @@ public class DomainService {
 
         Domain domain = domainRepository.findById(domainId)
                 .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + domainId));
+
+        // Prevent suspending Global System Access domain
+        if ("Global System Access".equals(domain.getName())) {
+            throw new ValidationException("Cannot suspend the Global System Access domain");
+        }
 
         domain.suspend();
         domainRepository.save(domain);
