@@ -673,8 +673,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                             state: domain.state || '',
                             country: domain.country || '',
                             contactEmail: domain.contactEmail,
-                            contactPhone:
-                              domain.phone || domain.contactPhone || '',
+                            contactPhone: domain.phone || '',
                             info: domain.info || '',
                           })
                           setDomainLogoFile(null)
