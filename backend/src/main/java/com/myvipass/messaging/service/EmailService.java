@@ -253,6 +253,248 @@ public class EmailService {
     }
 
     /**
+     * Send member added notification email.
+     * 
+     * @param email recipient email
+     * @param firstName recipient first name
+     * @param domainName domain name
+     * @param role assigned role
+     * @param setupUrl setup URL
+     * @param validityHours token validity in hours
+     */
+    @Async
+    public void sendMemberAddedEmail(String email, String firstName, String domainName, 
+                                     String role, String setupUrl, int validityHours) {
+        log.info("Sending member added email to: {} for domain: {} with role: {}", email, domainName, role);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Welcome to %s - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Access Control</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Welcome, %s!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            You've been added as a member of <strong style="color: #667eea;">%s</strong> on ViPass.
+                                        </p>
+                                        
+                                        <div style="background-color: #e8eaf6; padding: 20px; border-radius: 6px; margin: 20px 0;">
+                                            <table width="100%%" cellpadding="0" cellspacing="0">
+                                                <tr>
+                                                    <td style="color: #666666; font-size: 14px; padding: 5px 0;">
+                                                        <strong>Domain:</strong>
+                                                    </td>
+                                                    <td style="color: #333333; font-size: 14px; padding: 5px 0; text-align: right;">
+                                                        %s
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="color: #666666; font-size: 14px; padding: 5px 0;">
+                                                        <strong>Your Role:</strong>
+                                                    </td>
+                                                    <td style="color: #667eea; font-size: 14px; padding: 5px 0; text-align: right; font-weight: 600;">
+                                                        %s
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 30px 0; font-size: 16px;">
+                                            To complete your account setup and gain access, please click the button below:
+                                        </p>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="%s" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Complete Account Setup</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #999999; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            Or copy and paste this link into your browser:<br>
+                                            <a href="%s" style="color: #667eea; word-break: break-all;">%s</a>
+                                        </p>
+                                        
+                                        <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #856404; margin: 0; font-size: 14px;">
+                                                <strong>⚠️ Important:</strong> This link will expire in <strong>%d hours</strong>. 
+                                                Please complete your setup as soon as possible.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 30px; text-align: center; border-top: 1px solid #e9ecef;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 14px;">
+                                            Questions? Contact us at <a href="mailto:support@myvipass.com" style="color: #667eea; text-decoration: none;">support@myvipass.com</a>
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            © 2026 ViPass Access Control. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """, domainName, firstName, domainName, domainName, role, setupUrl, setupUrl, setupUrl, validityHours);
+
+        sendHtmlEmail(
+            email,
+            String.format("Welcome to %s - ViPass", domainName),
+            htmlContent
+        );
+    }
+
+    /**
+     * Send notification to existing user being added to a new domain.
+     * 
+     * @param email recipient email
+     * @param fullName recipient full name
+     * @param domainName domain name
+     * @param role assigned role
+     */
+    @Async
+    public void sendExistingMemberDomainNotification(String email, String fullName, String domainName, String role) {
+        log.info("Sending domain assignment notification to existing member: {} for domain: {} with role: {}", email, domainName, role);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>New Domain Access - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Access Control</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">New Domain Access Granted!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Hello <strong>%s</strong>,
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            You have been added to a new organization on ViPass:
+                                        </p>
+                                        
+                                        <div style="background-color: #e8eaf6; padding: 20px; border-radius: 6px; margin: 20px 0;">
+                                            <table width="100%%" cellpadding="0" cellspacing="0">
+                                                <tr>
+                                                    <td style="color: #666666; font-size: 14px; padding: 5px 0;">
+                                                        <strong>Domain:</strong>
+                                                    </td>
+                                                    <td style="color: #333333; font-size: 14px; padding: 5px 0; text-align: right;">
+                                                        %s
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="color: #666666; font-size: 14px; padding: 5px 0;">
+                                                        <strong>Your Role:</strong>
+                                                    </td>
+                                                    <td style="color: #667eea; font-size: 14px; padding: 5px 0; text-align: right; font-weight: 600;">
+                                                        %s
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        
+                                        <div style="background-color: #e8f5e9; border-left: 4px solid #4caf50; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #2e7d32; margin: 0 0 10px 0; font-size: 14px; font-weight: 600;">
+                                                ✓ No password reset needed
+                                            </p>
+                                            <p style="color: #2e7d32; margin: 0 0 10px 0; font-size: 14px; font-weight: 600;">
+                                                ✓ Use your existing login credentials
+                                            </p>
+                                            <p style="color: #2e7d32; margin: 0; font-size: 14px; font-weight: 600;">
+                                                ✓ Select the new domain after login
+                                            </p>
+                                        </div>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            <strong>You can access this new domain using your existing credentials.</strong> Simply log in to your ViPass account, and the new domain will appear in your domain selection list.
+                                        </p>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="http://localhost:5173/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 20px 30px; text-align: center; border-top: 1px solid #e0e0e0;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 12px;">
+                                            If you have any questions or did not expect this notification, please contact your organization administrator.
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control System.
+                                        </p>
+                                        <p style="color: #999999; margin: 10px 0 0 0; font-size: 12px;">
+                                            © 2026 ViPass. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            domainName,
+            role
+        );
+
+        sendHtmlEmail(
+            email,
+            "You've Been Added to " + domainName + " - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
      * Send a simple plain text email.
      */
     @Async

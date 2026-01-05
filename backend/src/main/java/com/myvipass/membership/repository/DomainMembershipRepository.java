@@ -49,7 +49,7 @@ public interface DomainMembershipRepository extends JpaRepository<DomainMembersh
      */
     @Query("SELECT m FROM DomainMembership m " +
            "JOIN FETCH m.account " +
-           "WHERE m.domain.id = :domainId AND m.membershipStatus = 'ACTIVE'")
+           "WHERE m.domain.id = :domainId")
     Page<DomainMembership> findByDomainIdWithAccount(@Param("domainId") Long domainId, Pageable pageable);
 
     /**

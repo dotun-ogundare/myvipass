@@ -1,0 +1,1761 @@
+import React, { useState } from 'react'
+import { Layout } from '../components/Layout'
+import { useAuth } from '../contexts/AuthContext'
+import { useMembershipsByDomain } from '../hooks/useMemberships'
+import { useDomain } from '../hooks/useDomains'
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  Chip,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Box,
+  Card,
+  CardContent,
+  Typography,
+  Grid,
+  Alert,
+  Snackbar,
+  FormHelperText,
+  IconButton,
+  Tooltip,
+} from '@mui/material'
+import {
+  Add,
+  Person,
+  Business,
+  Email,
+  Phone,
+  AccountCircle,
+  ArrowUpward,
+  ArrowDownward,
+  Edit,
+  Visibility,
+  ToggleOn,
+  ToggleOff,
+  ExpandMore,
+  ExpandLess,
+  SwapHoriz,
+} from '@mui/icons-material'
+import { membershipService } from '../services/membershipService'
+import { accountService } from '../services/accountService'
+import { domainService } from '../services/domainService'
+import { MembershipStatus } from '../types'
+
+export const DomainChiefAdminDashboard: React.FC = () => {
+  const { activeDomain, user, availableDomains, selectDomain } = useAuth()
+  const [page, setPage] = useState(0)
+  const size = 20
+
+  // Sorting state
+  const [sortBy, setSortBy] = useState<string>('accountFullName')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+
+  // State for Add Member dialog
+  const [addMemberDialogOpen, setAddMemberDialogOpen] = useState(false)
+  const [addMemberLoading, setAddMemberLoading] = useState(false)
+  const [snackbarOpen, setSnackbarOpen] = useState(false)
+  const [snackbarMessage, setSnackbarMessage] = useState('')
+  const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
+    'success'
+  )
+
+  // Form state
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    role: 'DOMAIN_USER',
+    membershipUnit: '',
+    membershipPosition: '',
+  })
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+
+  // View member dialog state
+  const [viewMemberDialogOpen, setViewMemberDialogOpen] = useState(false)
+  const [selectedMember, setSelectedMember] = useState<any>(null)
+
+  // Edit member dialog state
+  const [editMemberDialogOpen, setEditMemberDialogOpen] = useState(false)
+  const [editFormData, setEditFormData] = useState({
+    membershipPosition: '',
+    membershipUnit: '',
+    role: '',
+  })
+  const [editLoading, setEditLoading] = useState(false)
+
+  // Confirmation dialog state for suspension
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
+  const [memberToToggle, setMemberToToggle] = useState<any>(null)
+
+  // Profile edit dialog state
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false)
+  const [profileFormData, setProfileFormData] = useState({
+    fullName: '',
+    phone: '',
+  })
+  const [profileLoading, setProfileLoading] = useState(false)
+
+  // Info expansion state
+  const [infoExpanded, setInfoExpanded] = useState(false)
+
+  // Domain switch dialog state
+  const [switchDomainDialogOpen, setSwitchDomainDialogOpen] = useState(false)
+  const [switchDomainLoading, setSwitchDomainLoading] = useState(false)
+
+  // Edit domain dialog state
+  const [editDomainDialogOpen, setEditDomainDialogOpen] = useState(false)
+  const [editDomainLoading, setEditDomainLoading] = useState(false)
+  const [editDomainFormData, setEditDomainFormData] = useState({
+    name: '',
+    address: '',
+    city: '',
+    state: '',
+    country: '',
+    contactEmail: '',
+    contactPhone: '',
+    info: '',
+  })
+  const [domainLogoFile, setDomainLogoFile] = useState<File | null>(null)
+
+  // Fetch domain details and members
+  const { data: domainData } = useDomain(activeDomain?.domainId || 0)
+  const {
+    data: membersData,
+    isLoading: membersLoading,
+    error: membersError,
+    refetch: refetchMembers,
+  } = useMembershipsByDomain(activeDomain?.domainId || 0, page, size)
+
+  if (!activeDomain) {
+    return (
+      <Layout>
+        <Alert severity="warning">
+          No active domain. Please select a domain first.
+        </Alert>
+      </Layout>
+    )
+  }
+
+  const domain = domainData?.data
+
+  const getStatusBadgeColor = (status: MembershipStatus) => {
+    switch (status) {
+      case MembershipStatus.ACTIVE:
+        return 'success'
+      case MembershipStatus.SUSPENDED:
+        return 'warning'
+      case MembershipStatus.REVOKED:
+        return 'error'
+      default:
+        return 'default'
+    }
+  }
+
+  const formatRoles = (roles: string[]) => {
+    // Role hierarchy: CHIEF_ADMIN > ADMIN > SECURITY_CONTROL > USER
+    const roleHierarchy = {
+      DOMAIN_CHIEF_ADMIN: 4,
+      CHIEF_ADMIN: 4,
+      DOMAIN_ADMIN: 3,
+      ADMIN: 3,
+      DOMAIN_SECURITY_CONTROL: 2,
+      SECURITY_CONTROL: 2,
+      DOMAIN_USER: 1,
+      USER: 1,
+    }
+
+    // Find the highest role
+    let highestRole = roles[0]
+    let highestPriority = 0
+
+    roles.forEach((role) => {
+      const cleaned = role.replace('ROLE_', '').replace('DOMAIN_', '')
+      const priority = roleHierarchy[cleaned as keyof typeof roleHierarchy] || 0
+      if (priority > highestPriority) {
+        highestPriority = priority
+        highestRole = role
+      }
+    })
+
+    // Format the highest role for display
+    const cleaned = highestRole.replace('ROLE_', '').replace('DOMAIN_', '')
+    return cleaned
+      .split('_')
+      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+      .join(' ')
+  }
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString)
+    const day = date.getDate().toString().padStart(2, '0')
+    const month = date.toLocaleString('en-US', { month: 'short' }).toUpperCase()
+    const year = date.getFullYear()
+    return `${day}-${month}-${year}`
+  }
+
+  const handleViewMember = (membership: any) => {
+    setSelectedMember(membership)
+    setViewMemberDialogOpen(true)
+  }
+
+  const handleEditMember = (membership: any) => {
+    setSelectedMember(membership)
+    setEditFormData({
+      membershipPosition: membership.membershipPosition || '',
+      membershipUnit: membership.membershipUnit || '',
+      role: formatRoles(membership.roles).toUpperCase().replace(' ', '_'),
+    })
+    setEditMemberDialogOpen(true)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!selectedMember) return
+
+    setEditLoading(true)
+    try {
+      // Update member role if changed
+      const currentRole = formatRoles(selectedMember.roles)
+        .toUpperCase()
+        .replace(' ', '_')
+      if (editFormData.role !== currentRole) {
+        await membershipService.updateMembershipRoles(selectedMember.id, {
+          roles: [`DOMAIN_${editFormData.role}`],
+        })
+      }
+
+      // Update profile (position and unit)
+      await membershipService.updateMembershipProfile(selectedMember.id, {
+        position: editFormData.membershipPosition,
+        department: editFormData.membershipUnit,
+      })
+
+      setSnackbarMessage('Member updated successfully!')
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setEditMemberDialogOpen(false)
+      refetchMembers()
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to update member'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setEditLoading(false)
+    }
+  }
+
+  const handleToggleStatus = (membership: any) => {
+    if (membership.status === MembershipStatus.ACTIVE) {
+      // Show confirmation dialog for suspension
+      setMemberToToggle(membership)
+      setConfirmDialogOpen(true)
+    } else {
+      // Activate without confirmation
+      performStatusToggle(membership)
+    }
+  }
+
+  const performStatusToggle = async (membership: any) => {
+    try {
+      if (membership.status === MembershipStatus.ACTIVE) {
+        await membershipService.suspendMembership(membership.id)
+        setSnackbarMessage('Member suspended successfully')
+      } else {
+        await membershipService.activateMembership(membership.id)
+        setSnackbarMessage('Member activated successfully')
+      }
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      refetchMembers()
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to toggle member status'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    }
+  }
+
+  const handleConfirmSuspension = async () => {
+    if (memberToToggle) {
+      await performStatusToggle(memberToToggle)
+      setConfirmDialogOpen(false)
+      setMemberToToggle(null)
+    }
+  }
+
+  // Profile handlers
+  const handleOpenProfile = () => {
+    setProfileFormData({
+      fullName: user?.fullName || '',
+      phone: user?.phone || '',
+    })
+    setProfileDialogOpen(true)
+  }
+
+  const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setProfileFormData({
+      ...profileFormData,
+      [e.target.name]: e.target.value,
+    })
+  }
+
+  const handleProfileSubmit = async () => {
+    if (!user?.accountId) return
+
+    setProfileLoading(true)
+    try {
+      await accountService.updateAccount(user.accountId, {
+        fullName: profileFormData.fullName,
+        phone: profileFormData.phone,
+      })
+      setSnackbarMessage('Profile updated successfully')
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setProfileDialogOpen(false)
+      // Optionally refresh user data here if needed
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to update profile'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setProfileLoading(false)
+    }
+  }
+
+  // Domain switch handler
+  const handleSwitchDomain = async (domainId: number) => {
+    if (!user?.accountId) return
+
+    setSwitchDomainLoading(true)
+    try {
+      await selectDomain(domainId, user.accountId)
+      setSnackbarMessage('Domain switched successfully')
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setSwitchDomainDialogOpen(false)
+      // The page will automatically update due to the activeDomain change
+      window.location.reload() // Reload to refresh all data for the new domain
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to switch domain'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setSwitchDomainLoading(false)
+    }
+  }
+
+  // Edit domain handlers
+  const handleEditDomainChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setEditDomainFormData({
+      ...editDomainFormData,
+      [e.target.name]: e.target.value,
+    })
+  }
+
+  const handleDomainLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setDomainLogoFile(e.target.files[0])
+    }
+  }
+
+  const handleEditDomainSubmit = async () => {
+    if (!domain) return
+
+    setEditDomainLoading(true)
+    try {
+      if (domainLogoFile) {
+        // Update with logo
+        const formData = new FormData()
+        formData.append('data', JSON.stringify(editDomainFormData))
+        formData.append('logo', domainLogoFile)
+        await domainService.updateDomainWithFormData(domain.id, formData)
+      } else {
+        // Update without logo
+        await domainService.updateDomain(domain.id, editDomainFormData)
+      }
+      setSnackbarMessage('Domain updated successfully')
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setEditDomainDialogOpen(false)
+      // Refresh domain data
+      window.location.reload()
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to update domain'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setEditDomainLoading(false)
+    }
+  }
+
+  // Format role name for display
+  const formatRole = (role: string) => {
+    if (!role) return 'User'
+    // Remove DOMAIN_ prefix and replace underscores with spaces
+    return role.replace(/^DOMAIN_/, '').replace(/_/g, ' ')
+  }
+
+  // Filter members to exclude the current user (chief admin)
+  const allMembers =
+    membersData?.data.content.filter(
+      (membership) => membership.accountId !== user?.accountId
+    ) || []
+
+  // Sort members
+  const filteredMembers = [...allMembers].sort((a, b) => {
+    let aValue: any = (a as any)[sortBy]
+    let bValue: any = (b as any)[sortBy]
+
+    // Handle nested properties for roles (get highest role)
+    if (sortBy === 'roles') {
+      aValue = formatRoles(a.roles)
+      bValue = formatRoles(b.roles)
+    }
+
+    if (aValue === null || aValue === undefined) return 1
+    if (bValue === null || bValue === undefined) return -1
+
+    let comparison = 0
+    if (typeof aValue === 'string' && typeof bValue === 'string') {
+      comparison = aValue.localeCompare(bValue)
+    } else if (aValue < bValue) {
+      comparison = -1
+    } else if (aValue > bValue) {
+      comparison = 1
+    }
+
+    return sortOrder === 'asc' ? comparison : -comparison
+  })
+
+  const handleSort = (column: string) => {
+    if (sortBy === column) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortBy(column)
+      setSortOrder('asc')
+    }
+  }
+
+  const renderSortIcon = (column: string) => {
+    if (sortBy !== column) return null
+    return sortOrder === 'asc' ? (
+      <ArrowUpward sx={{ fontSize: 16, ml: 0.5 }} />
+    ) : (
+      <ArrowDownward sx={{ fontSize: 16, ml: 0.5 }} />
+    )
+  }
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    // Clear error for this field
+    setFormErrors((prev) => ({ ...prev, [field]: '' }))
+  }
+
+  const validateForm = () => {
+    const errors: Record<string, string> = {}
+
+    if (!formData.fullName.trim()) {
+      errors.fullName = 'Full name is required'
+    }
+    if (!formData.email.trim()) {
+      errors.email = 'Email is required'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errors.email = 'Invalid email format'
+    }
+
+    setFormErrors(errors)
+    return Object.keys(errors).length === 0
+  }
+
+  const handleAddMember = async () => {
+    if (!validateForm()) {
+      return
+    }
+
+    setAddMemberLoading(true)
+    try {
+      const response = await membershipService.addMemberWithSetup({
+        fullName: formData.fullName,
+        email: formData.email,
+        phone: formData.phone || undefined,
+        domainId: activeDomain.domainId,
+        role: formData.role,
+        membershipUnit: formData.membershipUnit || undefined,
+        membershipPosition: formData.membershipPosition || undefined,
+      })
+
+      setSnackbarMessage(
+        `Member added successfully! Setup email sent to ${formData.email}`
+      )
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setAddMemberDialogOpen(false)
+      setFormData({
+        fullName: '',
+        email: '',
+        phone: '',
+        role: 'DOMAIN_USER',
+        membershipUnit: '',
+        membershipPosition: '',
+      })
+      refetchMembers()
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message ||
+          'Failed to add member. Please try again.'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setAddMemberLoading(false)
+    }
+  }
+
+  return (
+    <Layout>
+      <Box sx={{ p: 3 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            mb: 3,
+          }}
+        >
+          <Typography variant="h4" component="h1">
+            Dashboard
+          </Typography>
+          <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+            <Box sx={{ textAlign: 'right', mr: 1 }}>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                display="block"
+                sx={{ fontWeight: 600 }}
+              >
+                Welcome,
+              </Typography>
+              <Typography variant="body1" fontWeight={600} display="block">
+                {user?.fullName || 'User'}
+              </Typography>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                display="block"
+              >
+                {user?.email}
+              </Typography>
+              <Typography
+                variant="caption"
+                color="primary.main"
+                display="block"
+                sx={{ fontWeight: 600, mt: 0.5 }}
+              >
+                {formatRole(activeDomain?.roles || '')}
+              </Typography>
+            </Box>
+            <Tooltip title="Edit My Profile">
+              <IconButton
+                color="primary"
+                onClick={handleOpenProfile}
+                sx={{
+                  bgcolor: 'grey.100',
+                  '&:hover': { bgcolor: 'grey.200' },
+                }}
+              >
+                <Edit />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Switch Domain">
+              <IconButton
+                color="primary"
+                onClick={() => setSwitchDomainDialogOpen(true)}
+                sx={{
+                  bgcolor: 'primary.light',
+                  '&:hover': { bgcolor: 'primary.main', color: 'white' },
+                }}
+              >
+                <SwapHoriz />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        </Box>
+
+        {/* Domain Information Card */}
+        {domain && (
+          <Card sx={{ mb: 3 }}>
+            <CardContent sx={{ p: 3 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  gap: 3,
+                  flexDirection: { xs: 'column', md: 'row' },
+                }}
+              >
+                {/* Logo Section */}
+                {domain.logoUrl && (
+                  <Box
+                    sx={{
+                      width: { xs: '100%', md: 180 },
+                      height: { xs: 140, md: 180 },
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 2,
+                      overflow: 'hidden',
+                      bgcolor: 'background.paper',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      p: 2,
+                    }}
+                  >
+                    <img
+                      src={
+                        domain.logoUrl.startsWith('http')
+                          ? domain.logoUrl
+                          : `http://localhost:8080/api/v1/uploads${domain.logoUrl}`
+                      }
+                      alt={`${domain.name} logo`}
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '100%',
+                        objectFit: 'contain',
+                      }}
+                      onError={(e) => {
+                        console.error('Logo failed to load:', domain.logoUrl)
+                        e.currentTarget.style.display = 'none'
+                      }}
+                    />
+                  </Box>
+                )}
+
+                {/* Information Section */}
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  {/* Header */}
+                  <Box sx={{ mb: 3 }}>
+                    <Typography
+                      variant="h4"
+                      component="h1"
+                      gutterBottom
+                      sx={{ fontWeight: 600 }}
+                    >
+                      {domain.name}
+                      <IconButton
+                        size="small"
+                        onClick={() => {
+                          setEditDomainFormData({
+                            name: domain.name,
+                            address: domain.address,
+                            city: domain.city || '',
+                            state: domain.state || '',
+                            country: domain.country || '',
+                            contactEmail: domain.contactEmail,
+                            contactPhone:
+                              domain.phone || domain.contactPhone || '',
+                            info: domain.info || '',
+                          })
+                          setDomainLogoFile(null)
+                          setEditDomainDialogOpen(true)
+                        }}
+                        sx={{ ml: 1 }}
+                      >
+                        <Edit fontSize="small" />
+                      </IconButton>
+                    </Typography>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        gap: 1,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Chip
+                        icon={<Business />}
+                        label={domain.type
+                          .split('_')
+                          .map(
+                            (word) =>
+                              word.charAt(0) + word.slice(1).toLowerCase()
+                          )
+                          .join(' ')}
+                        size="small"
+                        variant="outlined"
+                      />
+                      <Chip
+                        label={domain.status}
+                        color={
+                          domain.status === 'ACTIVE' ? 'success' : 'default'
+                        }
+                        size="small"
+                      />
+                      <Chip
+                        label={`${domain.activeMemberCount || 0} Members`}
+                        size="small"
+                        variant="outlined"
+                      />
+                    </Box>
+                  </Box>
+
+                  {/* Information & Address Table */}
+                  <Box sx={{ maxWidth: '50%' }}>
+                    <Grid container spacing={2}>
+                      <Grid item xs={6}>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            textTransform: 'uppercase',
+                            fontWeight: 600,
+                            display: 'block',
+                            mb: 1,
+                          }}
+                        >
+                          Information
+                        </Typography>
+                        {domain.info ? (
+                          <Box>
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                whiteSpace: 'pre-line',
+                                lineHeight: 1.6,
+                              }}
+                            >
+                              {infoExpanded
+                                ? domain.info
+                                : domain.info.length > 50
+                                ? `${domain.info.substring(0, 50)}...`
+                                : domain.info}
+                            </Typography>
+                            {domain.info.length > 50 && (
+                              <IconButton
+                                size="small"
+                                onClick={() => setInfoExpanded(!infoExpanded)}
+                                sx={{ mt: 0.5 }}
+                              >
+                                {infoExpanded ? (
+                                  <ExpandLess fontSize="small" />
+                                ) : (
+                                  <ExpandMore fontSize="small" />
+                                )}
+                              </IconButton>
+                            )}
+                          </Box>
+                        ) : (
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ fontStyle: 'italic' }}
+                          >
+                            No information available
+                          </Typography>
+                        )}
+                      </Grid>
+
+                      <Grid item xs={6}>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            textTransform: 'uppercase',
+                            fontWeight: 600,
+                            display: 'block',
+                            mb: 1,
+                          }}
+                        >
+                          Address
+                        </Typography>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          {domain.address}
+                          {domain.city && (
+                            <>
+                              <br />
+                              {domain.city}
+                              {domain.state && `, ${domain.state}`}
+                            </>
+                          )}
+                          {domain.country && (
+                            <>
+                              <br />
+                              {domain.country}
+                            </>
+                          )}
+                        </Typography>
+                      </Grid>
+                    </Grid>
+                  </Box>
+                </Box>
+              </Box>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Members Section */}
+        {domain && (
+          <Card>
+            <CardContent>
+              <Grid container spacing={2} sx={{ mb: 2 }}>
+                <Grid item xs={12}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Chip
+                      label={`Status: ${domain.status}`}
+                      color={domain.status === 'ACTIVE' ? 'success' : 'default'}
+                      size="small"
+                    />
+                    <Chip
+                      label={`${domain.activeMemberCount || 0} Active Members`}
+                      icon={<Person />}
+                      size="small"
+                    />
+                  </Box>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Members Table */}
+        <Card>
+          <CardContent>
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                mb: 2,
+              }}
+            >
+              <Typography variant="h6" component="h2">
+                Members
+              </Typography>
+              <Button
+                variant="contained"
+                color="primary"
+                startIcon={<Add />}
+                onClick={() => setAddMemberDialogOpen(true)}
+              >
+                Add Member
+              </Button>
+            </Box>
+
+            {membersLoading && (
+              <Box sx={{ textAlign: 'center', py: 4 }}>
+                <Typography>Loading members...</Typography>
+              </Box>
+            )}
+
+            {membersError && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                Failed to load members. Please try again.
+              </Alert>
+            )}
+
+            {filteredMembers.length === 0 && (
+              <Alert severity="info">
+                No members found. Click "Add Member" to invite users to this
+                domain.
+              </Alert>
+            )}
+
+            {filteredMembers.length > 0 && (
+              <TableContainer component={Paper} variant="outlined">
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('accountFullName')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Name
+                          {renderSortIcon('accountFullName')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('accountEmail')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Email
+                          {renderSortIcon('accountEmail')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('roles')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Role
+                          {renderSortIcon('roles')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('status')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Status
+                          {renderSortIcon('status')}
+                        </Box>
+                      </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('addedByName')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Added By
+                          {renderSortIcon('addedByName')}
+                        </Box>
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600 }}>
+                        Actions
+                      </TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredMembers.map((membership) => (
+                      <TableRow key={membership.id} hover>
+                        <TableCell>
+                          <Box>
+                            <Typography variant="body2" fontWeight="500">
+                              {membership.accountFullName}
+                            </Typography>
+                            {membership.membershipUnit && (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {membership.membershipUnit}
+                              </Typography>
+                            )}
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Typography variant="body2">
+                            {membership.accountEmail}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          <Box>
+                            <Typography variant="body2">
+                              {formatRoles(membership.roles)}
+                            </Typography>
+                            {membership.membershipPosition && (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {membership.membershipPosition}
+                              </Typography>
+                            )}
+                          </Box>
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            label={membership.status}
+                            color={getStatusBadgeColor(membership.status)}
+                            size="small"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Box>
+                            <Typography variant="body2">
+                              {membership.addedByName || 'System'}
+                            </Typography>
+                            {membership.createdAt && (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {formatDate(membership.createdAt)}
+                              </Typography>
+                            )}
+                          </Box>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              gap: 0.5,
+                              justifyContent: 'flex-end',
+                            }}
+                          >
+                            <Tooltip
+                              title={
+                                membership.status === MembershipStatus.ACTIVE
+                                  ? 'Suspend Member'
+                                  : 'Activate Member'
+                              }
+                            >
+                              <IconButton
+                                size="small"
+                                onClick={() => handleToggleStatus(membership)}
+                                color={
+                                  membership.status === MembershipStatus.ACTIVE
+                                    ? 'success'
+                                    : 'warning'
+                                }
+                              >
+                                {membership.status ===
+                                MembershipStatus.ACTIVE ? (
+                                  <ToggleOn />
+                                ) : (
+                                  <ToggleOff />
+                                )}
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Edit Member">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleEditMember(membership)}
+                                color="primary"
+                              >
+                                <Edit />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="View Details">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleViewMember(membership)}
+                                color="info"
+                              >
+                                <Visibility />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+
+            {membersData && membersData.data.totalPages > 1 && (
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  gap: 1,
+                  mt: 2,
+                }}
+              >
+                <Button
+                  disabled={page === 0}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  Previous
+                </Button>
+                <Typography sx={{ alignSelf: 'center' }}>
+                  Page {page + 1} of {membersData.data.totalPages}
+                </Typography>
+                <Button
+                  disabled={page >= membersData.data.totalPages - 1}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </Box>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Add Member Dialog */}
+        <Dialog
+          open={addMemberDialogOpen}
+          onClose={() => !addMemberLoading && setAddMemberDialogOpen(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Add New Member</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+              Add a new member to {domain?.name}. They will receive an email to
+              complete their account setup.
+            </Typography>
+
+            <TextField
+              fullWidth
+              label="Full Name"
+              value={formData.fullName}
+              onChange={(e) => handleInputChange('fullName', e.target.value)}
+              error={!!formErrors.fullName}
+              helperText={formErrors.fullName}
+              margin="normal"
+              required
+            />
+
+            <TextField
+              fullWidth
+              label="Email"
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleInputChange('email', e.target.value)}
+              error={!!formErrors.email}
+              helperText={formErrors.email}
+              margin="normal"
+              required
+            />
+
+            <TextField
+              fullWidth
+              label="Phone"
+              value={formData.phone}
+              onChange={(e) => handleInputChange('phone', e.target.value)}
+              margin="normal"
+            />
+
+            <FormControl fullWidth margin="normal" required>
+              <InputLabel>Role</InputLabel>
+              <Select
+                value={formData.role}
+                label="Role"
+                onChange={(e) => handleInputChange('role', e.target.value)}
+              >
+                <MenuItem value="DOMAIN_USER">Domain User</MenuItem>
+                <MenuItem value="DOMAIN_ADMIN">Domain Admin</MenuItem>
+                <MenuItem value="DOMAIN_SECURITY_CONTROL">
+                  Domain Security
+                </MenuItem>
+              </Select>
+              <FormHelperText>
+                Select the role for this member in the domain
+              </FormHelperText>
+            </FormControl>
+
+            <TextField
+              fullWidth
+              label="Unit"
+              value={formData.membershipUnit}
+              onChange={(e) =>
+                handleInputChange('membershipUnit', e.target.value)
+              }
+              margin="normal"
+              helperText="e.g., IT, Finance, HR"
+            />
+
+            <TextField
+              fullWidth
+              label="Position"
+              value={formData.membershipPosition}
+              onChange={(e) =>
+                handleInputChange('membershipPosition', e.target.value)
+              }
+              margin="normal"
+              helperText="e.g., Manager, Engineer, Accountant"
+            />
+
+            <FormControl fullWidth margin="normal" required>
+              <InputLabel>Role</InputLabel>
+              <Select
+                value={formData.role}
+                label="Role"
+                onChange={(e) => handleInputChange('role', e.target.value)}
+              >
+                <MenuItem value="DOMAIN_USER">Domain User</MenuItem>
+                <MenuItem value="DOMAIN_ADMIN">Domain Admin</MenuItem>
+                <MenuItem value="DOMAIN_SECURITY_CONTROL">
+                  Domain Security
+                </MenuItem>
+              </Select>
+              <FormHelperText>
+                Select the role for this member in the domain
+              </FormHelperText>
+            </FormControl>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setAddMemberDialogOpen(false)}
+              disabled={addMemberLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAddMember}
+              variant="contained"
+              color="primary"
+              disabled={addMemberLoading}
+            >
+              {addMemberLoading ? 'Adding...' : 'Add Member'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* View Member Dialog */}
+        <Dialog
+          open={viewMemberDialogOpen}
+          onClose={() => setViewMemberDialogOpen(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Member Details</DialogTitle>
+          <DialogContent>
+            {selectedMember && (
+              <Box sx={{ pt: 2 }}>
+                <Grid container spacing={2}>
+                  <Grid item xs={12}>
+                    <Typography variant="body2" color="text.secondary">
+                      Full Name
+                    </Typography>
+                    <Typography variant="body1" fontWeight="500">
+                      {selectedMember.accountFullName}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12}>
+                    <Typography variant="body2" color="text.secondary">
+                      Email
+                    </Typography>
+                    <Typography variant="body1">
+                      {selectedMember.accountEmail}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={6}>
+                    <Typography variant="body2" color="text.secondary">
+                      Role
+                    </Typography>
+                    <Typography variant="body1">
+                      {formatRoles(selectedMember.roles)}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={6}>
+                    <Typography variant="body2" color="text.secondary">
+                      Status
+                    </Typography>
+                    <Chip
+                      label={selectedMember.status}
+                      color={getStatusBadgeColor(selectedMember.status)}
+                      size="small"
+                    />
+                  </Grid>
+                  {selectedMember.membershipPosition && (
+                    <Grid item xs={6}>
+                      <Typography variant="body2" color="text.secondary">
+                        Position
+                      </Typography>
+                      <Typography variant="body1">
+                        {selectedMember.membershipPosition}
+                      </Typography>
+                    </Grid>
+                  )}
+                  {selectedMember.membershipUnit && (
+                    <Grid item xs={6}>
+                      <Typography variant="body2" color="text.secondary">
+                        Unit/Department
+                      </Typography>
+                      <Typography variant="body1">
+                        {selectedMember.membershipUnit}
+                      </Typography>
+                    </Grid>
+                  )}
+                  <Grid item xs={6}>
+                    <Typography variant="body2" color="text.secondary">
+                      Added By
+                    </Typography>
+                    <Typography variant="body1">
+                      {selectedMember.addedByName || 'System'}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={6}>
+                    <Typography variant="body2" color="text.secondary">
+                      Date Added
+                    </Typography>
+                    <Typography variant="body1">
+                      {selectedMember.createdAt
+                        ? formatDate(selectedMember.createdAt)
+                        : 'N/A'}
+                    </Typography>
+                  </Grid>
+                </Grid>
+              </Box>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setViewMemberDialogOpen(false)}>
+              Close
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Edit Member Dialog */}
+        <Dialog
+          open={editMemberDialogOpen}
+          onClose={() => !editLoading && setEditMemberDialogOpen(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Edit Member</DialogTitle>
+          <DialogContent>
+            {selectedMember && (
+              <Box sx={{ pt: 2 }}>
+                <Alert severity="info" sx={{ mb: 2 }}>
+                  Editing member:{' '}
+                  <strong>{selectedMember.accountFullName}</strong>
+                </Alert>
+
+                <FormControl fullWidth margin="normal" required>
+                  <InputLabel>Role</InputLabel>
+                  <Select
+                    value={editFormData.role}
+                    label="Role"
+                    onChange={(e) =>
+                      setEditFormData({ ...editFormData, role: e.target.value })
+                    }
+                  >
+                    <MenuItem value="USER">Domain User</MenuItem>
+                    <MenuItem value="ADMIN">Domain Admin</MenuItem>
+                    <MenuItem value="SECURITY_CONTROL">
+                      Domain Security
+                    </MenuItem>
+                  </Select>
+                  <FormHelperText>
+                    Update the role for this member
+                  </FormHelperText>
+                </FormControl>
+
+                <TextField
+                  fullWidth
+                  label="Position/Title"
+                  value={editFormData.membershipPosition}
+                  onChange={(e) =>
+                    setEditFormData({
+                      ...editFormData,
+                      membershipPosition: e.target.value,
+                    })
+                  }
+                  margin="normal"
+                  helperText="e.g., Manager, Engineer, Accountant"
+                />
+
+                <TextField
+                  fullWidth
+                  label="Unit/Department"
+                  value={editFormData.membershipUnit}
+                  onChange={(e) =>
+                    setEditFormData({
+                      ...editFormData,
+                      membershipUnit: e.target.value,
+                    })
+                  }
+                  margin="normal"
+                  helperText="e.g., IT, Finance, HR"
+                />
+              </Box>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setEditMemberDialogOpen(false)}
+              disabled={editLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveEdit}
+              variant="contained"
+              color="primary"
+              disabled={editLoading}
+            >
+              {editLoading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Confirmation Dialog for Suspension */}
+        <Dialog
+          open={confirmDialogOpen}
+          onClose={() => {
+            setConfirmDialogOpen(false)
+            setMemberToToggle(null)
+          }}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle sx={{ color: 'error.main' }}>
+            Confirm Suspension
+          </DialogTitle>
+          <DialogContent>
+            <Typography>
+              Are you sure you want to suspend{' '}
+              <strong>{memberToToggle?.accountFullName}</strong>? This will
+              revoke their access to the system in{' '}
+              <Box
+                component="span"
+                sx={{
+                  fontWeight: 'bold',
+                  color: 'error.dark',
+                  bgcolor: 'warning.light',
+                  px: 1,
+                  py: 0.5,
+                  borderRadius: 1,
+                }}
+              >
+                {domain?.name || activeDomain?.domainName}
+              </Box>
+              .
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => {
+                setConfirmDialogOpen(false)
+                setMemberToToggle(null)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmSuspension}
+              color="error"
+              variant="contained"
+            >
+              Confirm Suspension
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Profile Edit Dialog */}
+        <Dialog
+          open={profileDialogOpen}
+          onClose={() => setProfileDialogOpen(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Edit My Profile</DialogTitle>
+          <DialogContent>
+            <TextField
+              fullWidth
+              label="Email"
+              value={user?.email || ''}
+              margin="normal"
+              disabled
+              helperText="Email address cannot be changed"
+            />
+            <TextField
+              fullWidth
+              label="Full Name"
+              name="fullName"
+              value={profileFormData.fullName}
+              onChange={handleProfileChange}
+              margin="normal"
+              required
+            />
+            <TextField
+              fullWidth
+              label="Phone"
+              name="phone"
+              value={profileFormData.phone}
+              onChange={handleProfileChange}
+              margin="normal"
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setProfileDialogOpen(false)}
+              disabled={profileLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleProfileSubmit}
+              variant="contained"
+              color="primary"
+              disabled={profileLoading || !profileFormData.fullName}
+            >
+              {profileLoading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Switch Domain Dialog */}
+        <Dialog
+          open={switchDomainDialogOpen}
+          onClose={() =>
+            !switchDomainLoading && setSwitchDomainDialogOpen(false)
+          }
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Switch Domain</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Select a domain to switch to. Your current domain is{' '}
+              <strong>{activeDomain?.domainName}</strong>.
+            </Typography>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {availableDomains.map((domain) => (
+                <Card
+                  key={domain.domainId}
+                  sx={{
+                    cursor:
+                      domain.domainId === activeDomain?.domainId
+                        ? 'default'
+                        : 'pointer',
+                    bgcolor:
+                      domain.domainId === activeDomain?.domainId
+                        ? 'action.selected'
+                        : 'background.paper',
+                    '&:hover': {
+                      bgcolor:
+                        domain.domainId === activeDomain?.domainId
+                          ? 'action.selected'
+                          : 'action.hover',
+                    },
+                  }}
+                  onClick={() => {
+                    if (domain.domainId !== activeDomain?.domainId) {
+                      handleSwitchDomain(domain.domainId)
+                    }
+                  }}
+                >
+                  <CardContent sx={{ py: 2 }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <Box
+                        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                      >
+                        <Business color="primary" />
+                        <Box>
+                          <Typography variant="body1" fontWeight={600}>
+                            {domain.domainName}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {domain.roles}
+                          </Typography>
+                        </Box>
+                      </Box>
+                      {domain.domainId === activeDomain?.domainId && (
+                        <Chip label="Current" size="small" color="primary" />
+                      )}
+                    </Box>
+                  </CardContent>
+                </Card>
+              ))}
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setSwitchDomainDialogOpen(false)}
+              disabled={switchDomainLoading}
+            >
+              Cancel
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Edit Domain Dialog */}
+        <Dialog
+          open={editDomainDialogOpen}
+          onClose={() => !editDomainLoading && setEditDomainDialogOpen(false)}
+          maxWidth="md"
+          fullWidth
+        >
+          <DialogTitle>Edit Details of {domain?.name}</DialogTitle>
+          <DialogContent>
+            <Grid container spacing={2} sx={{ mt: 1 }}>
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  label="Domain Name"
+                  name="name"
+                  value={editDomainFormData.name}
+                  onChange={handleEditDomainChange}
+                  required
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  label="Type"
+                  value={domain?.type
+                    .split('_')
+                    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+                    .join(' ')}
+                  disabled
+                  helperText="Type cannot be changed"
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Address"
+                  name="address"
+                  value={editDomainFormData.address}
+                  onChange={handleEditDomainChange}
+                  required
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="City"
+                  name="city"
+                  value={editDomainFormData.city}
+                  onChange={handleEditDomainChange}
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="State"
+                  name="state"
+                  value={editDomainFormData.state}
+                  onChange={handleEditDomainChange}
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  label="Country"
+                  name="country"
+                  value={editDomainFormData.country}
+                  onChange={handleEditDomainChange}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Contact Phone"
+                  name="contactPhone"
+                  value={editDomainFormData.contactPhone}
+                  onChange={handleEditDomainChange}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Information"
+                  name="info"
+                  value={editDomainFormData.info}
+                  onChange={handleEditDomainChange}
+                  multiline
+                  rows={4}
+                  helperText="Additional information about your organization"
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <FormControl fullWidth>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    gutterBottom
+                  >
+                    Logo
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                    <Button variant="outlined" component="label">
+                      Choose File
+                      <input
+                        type="file"
+                        hidden
+                        accept="image/*"
+                        onChange={handleDomainLogoChange}
+                      />
+                    </Button>
+                    <Typography variant="body2" color="text.secondary">
+                      {domainLogoFile ? domainLogoFile.name : 'No file chosen'}
+                    </Typography>
+                  </Box>
+                </FormControl>
+              </Grid>
+            </Grid>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setEditDomainDialogOpen(false)}
+              disabled={editDomainLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleEditDomainSubmit}
+              variant="contained"
+              color="primary"
+              disabled={
+                editDomainLoading ||
+                !editDomainFormData.name ||
+                !editDomainFormData.address
+              }
+            >
+              {editDomainLoading ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Snackbar for notifications */}
+        <Snackbar
+          open={snackbarOpen}
+          autoHideDuration={6000}
+          onClose={() => setSnackbarOpen(false)}
+          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        >
+          <Alert
+            onClose={() => setSnackbarOpen(false)}
+            severity={snackbarSeverity}
+            sx={{ width: '100%' }}
+          >
+            {snackbarMessage}
+          </Alert>
+        </Snackbar>
+      </Box>
+    </Layout>
+  )
+}

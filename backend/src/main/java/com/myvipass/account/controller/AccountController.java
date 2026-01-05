@@ -69,12 +69,12 @@ public class AccountController {
     /**
      * Get account by ID.
      * 
-     * <p>Only SUPER_ADMIN can view accounts.</p>
+     * <p>SUPER_ADMIN can view all accounts. DOMAIN_CHIEF_ADMIN can view accounts in their domain.</p>
      * 
      * @param accountId account ID
      * @return account details
      */
-    @RequiresSuperAdmin
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
     @GetMapping("/{accountId}")
     public ResponseEntity<ApiResponse<AccountResponse>> getAccountById(@PathVariable Long accountId) {
         log.info("Get account request for ID: {}", accountId);
@@ -87,12 +87,12 @@ public class AccountController {
     /**
      * Get all active accounts with pagination.
      * 
-     * <p>Only SUPER_ADMIN can list accounts.</p>
+     * <p>SUPER_ADMIN can list all accounts. DOMAIN_CHIEF_ADMIN can only list accounts in their domain.</p>
      * 
      * @param pageable pagination parameters
      * @return page of accounts
      */
-    @RequiresSuperAdmin
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<AccountResponse>>> getAllActiveAccounts(
             @PageableDefault(size = 20) Pageable pageable) {
@@ -106,13 +106,13 @@ public class AccountController {
     /**
      * Search accounts by email pattern.
      * 
-     * <p>Only SUPER_ADMIN can search accounts.</p>
+     * <p>SUPER_ADMIN can search all accounts. DOMAIN_CHIEF_ADMIN can only search accounts in their domain.</p>
      * 
      * @param email email search pattern
      * @param pageable pagination parameters
      * @return page of matching accounts
      */
-    @RequiresSuperAdmin
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<PageResponse<AccountResponse>>> searchAccountsByEmail(
             @RequestParam String email,

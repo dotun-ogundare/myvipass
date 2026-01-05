@@ -120,12 +120,12 @@ public class DomainController {
     /**
      * Get all active domains with pagination.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can list domains.</p>
+     * <p>Only SUPER_ADMIN can list domains. DOMAIN_CHIEF_ADMIN should not access this endpoint.</p>
      * 
      * @param pageable pagination parameters
      * @return page of active domains
      */
-    @RequiresDomainChiefAdmin
+    @RequiresSuperAdmin
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> getAllActiveDomains(
             @PageableDefault(size = 20) Pageable pageable) {
@@ -158,13 +158,13 @@ public class DomainController {
     /**
      * Get domains by type.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can filter domains.</p>
+     * <p>Only SUPER_ADMIN can filter domains. DOMAIN_CHIEF_ADMIN should not access this endpoint.</p>
      * 
      * @param type domain type
      * @param pageable pagination parameters
      * @return page of domains
      */
-    @RequiresDomainChiefAdmin
+    @RequiresSuperAdmin
     @GetMapping("/type/{type}")
     public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> getDomainsByType(
             @PathVariable DomainType type,
@@ -179,13 +179,13 @@ public class DomainController {
     /**
      * Search domains by name.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can search domains.</p>
+     * <p>Only SUPER_ADMIN can search domains. DOMAIN_CHIEF_ADMIN should not access this endpoint.</p>
      * 
      * @param name name search pattern
      * @param pageable pagination parameters
      * @return page of matching domains
      */
-    @RequiresDomainChiefAdmin
+    @RequiresSuperAdmin
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<PageResponse<DomainResponse>>> searchDomainsByName(
             @RequestParam String name,
@@ -200,13 +200,13 @@ public class DomainController {
     /**
      * Get events within date range.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can query events.</p>
+     * <p>Only SUPER_ADMIN can query events. DOMAIN_CHIEF_ADMIN should not access this endpoint.</p>
      * 
      * @param startDate range start date
      * @param endDate range end date
      * @return list of event domains
      */
-    @RequiresDomainChiefAdmin
+    @RequiresSuperAdmin
     @GetMapping("/events")
     public ResponseEntity<ApiResponse<List<DomainResponse>>> getEventsInDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -235,6 +235,29 @@ public class DomainController {
         log.info("Update domain request for ID: {}", domainId);
         
         DomainResponse response = domainService.updateDomain(domainId, request);
+        
+        return ResponseEntity.ok(ApiResponse.success("Domain updated successfully.", response));
+    }
+
+    /**
+     * Update domain with logo.
+     * 
+     * <p>SUPER_ADMIN can update domains with logo upload.</p>
+     * 
+     * @param domainId domain ID
+     * @param request update details
+     * @param logoFile logo file (optional)
+     * @return updated domain
+     */
+    @RequiresSuperAdmin
+    @PutMapping(value = "/{domainId}/with-logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DomainResponse>> updateDomainWithLogo(
+            @PathVariable Long domainId,
+            @Valid @RequestPart("data") UpdateDomainRequest request,
+            @RequestPart(value = "logo", required = false) MultipartFile logoFile) {
+        log.info("Update domain with logo request for ID: {}", domainId);
+        
+        DomainResponse response = domainService.updateDomainWithLogo(domainId, request, logoFile);
         
         return ResponseEntity.ok(ApiResponse.success("Domain updated successfully.", response));
     }

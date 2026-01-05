@@ -31,6 +31,204 @@ import {
 import { domainService } from '../services/domainService'
 import type { DomainOnboardingRequest } from '../types'
 
+const COUNTRIES = [
+  'Afghanistan',
+  'Albania',
+  'Algeria',
+  'Andorra',
+  'Angola',
+  'Antigua and Barbuda',
+  'Argentina',
+  'Armenia',
+  'Australia',
+  'Austria',
+  'Azerbaijan',
+  'Bahamas',
+  'Bahrain',
+  'Bangladesh',
+  'Barbados',
+  'Belarus',
+  'Belgium',
+  'Belize',
+  'Benin',
+  'Bhutan',
+  'Bolivia',
+  'Bosnia and Herzegovina',
+  'Botswana',
+  'Brazil',
+  'Brunei',
+  'Bulgaria',
+  'Burkina Faso',
+  'Burundi',
+  'Cabo Verde',
+  'Cambodia',
+  'Cameroon',
+  'Canada',
+  'Central African Republic',
+  'Chad',
+  'Chile',
+  'China',
+  'Colombia',
+  'Comoros',
+  'Congo',
+  'Costa Rica',
+  'Croatia',
+  'Cuba',
+  'Cyprus',
+  'Czech Republic',
+  'Denmark',
+  'Djibouti',
+  'Dominica',
+  'Dominican Republic',
+  'Ecuador',
+  'Egypt',
+  'El Salvador',
+  'Equatorial Guinea',
+  'Eritrea',
+  'Estonia',
+  'Eswatini',
+  'Ethiopia',
+  'Fiji',
+  'Finland',
+  'France',
+  'Gabon',
+  'Gambia',
+  'Georgia',
+  'Germany',
+  'Ghana',
+  'Greece',
+  'Grenada',
+  'Guatemala',
+  'Guinea',
+  'Guinea-Bissau',
+  'Guyana',
+  'Haiti',
+  'Honduras',
+  'Hungary',
+  'Iceland',
+  'India',
+  'Indonesia',
+  'Iran',
+  'Iraq',
+  'Ireland',
+  'Israel',
+  'Italy',
+  'Jamaica',
+  'Japan',
+  'Jordan',
+  'Kazakhstan',
+  'Kenya',
+  'Kiribati',
+  'Kosovo',
+  'Kuwait',
+  'Kyrgyzstan',
+  'Laos',
+  'Latvia',
+  'Lebanon',
+  'Lesotho',
+  'Liberia',
+  'Libya',
+  'Liechtenstein',
+  'Lithuania',
+  'Luxembourg',
+  'Madagascar',
+  'Malawi',
+  'Malaysia',
+  'Maldives',
+  'Mali',
+  'Malta',
+  'Marshall Islands',
+  'Mauritania',
+  'Mauritius',
+  'Mexico',
+  'Micronesia',
+  'Moldova',
+  'Monaco',
+  'Mongolia',
+  'Montenegro',
+  'Morocco',
+  'Mozambique',
+  'Myanmar',
+  'Namibia',
+  'Nauru',
+  'Nepal',
+  'Netherlands',
+  'New Zealand',
+  'Nicaragua',
+  'Niger',
+  'Nigeria',
+  'North Korea',
+  'North Macedonia',
+  'Norway',
+  'Oman',
+  'Pakistan',
+  'Palau',
+  'Palestine',
+  'Panama',
+  'Papua New Guinea',
+  'Paraguay',
+  'Peru',
+  'Philippines',
+  'Poland',
+  'Portugal',
+  'Qatar',
+  'Romania',
+  'Russia',
+  'Rwanda',
+  'Saint Kitts and Nevis',
+  'Saint Lucia',
+  'Saint Vincent and the Grenadines',
+  'Samoa',
+  'San Marino',
+  'Sao Tome and Principe',
+  'Saudi Arabia',
+  'Senegal',
+  'Serbia',
+  'Seychelles',
+  'Sierra Leone',
+  'Singapore',
+  'Slovakia',
+  'Slovenia',
+  'Solomon Islands',
+  'Somalia',
+  'South Africa',
+  'South Korea',
+  'South Sudan',
+  'Spain',
+  'Sri Lanka',
+  'Sudan',
+  'Suriname',
+  'Sweden',
+  'Switzerland',
+  'Syria',
+  'Taiwan',
+  'Tajikistan',
+  'Tanzania',
+  'Thailand',
+  'Timor-Leste',
+  'Togo',
+  'Tonga',
+  'Trinidad and Tobago',
+  'Tunisia',
+  'Turkey',
+  'Turkmenistan',
+  'Tuvalu',
+  'Uganda',
+  'Ukraine',
+  'United Arab Emirates',
+  'United Kingdom',
+  'United States',
+  'Uruguay',
+  'Uzbekistan',
+  'Vanuatu',
+  'Vatican City',
+  'Venezuela',
+  'Vietnam',
+  'Yemen',
+  'Zambia',
+  'Zimbabwe',
+]
+
 interface OnboardDomainDialogProps {
   open: boolean
   onClose: () => void
@@ -46,6 +244,9 @@ export default function OnboardDomainDialog({
     domainName: '',
     adminEmail: '',
     address: '',
+    city: '',
+    state: '',
+    country: 'Nigeria',
     info: '',
     type: '',
     contactPhone: '',
@@ -101,9 +302,7 @@ export default function OnboardDomainDialog({
 
     try {
       const response = await domainService.onboardDomain(formData, logoFile)
-      setSuccess(
-        `Domain "${response.data.domainName}" onboarded successfully!`
-      )
+      setSuccess(`Domain "${response.data.domainName}" onboarded successfully!`)
 
       // Reset form after 2 seconds and close
       setTimeout(() => {
@@ -111,6 +310,9 @@ export default function OnboardDomainDialog({
           domainName: '',
           adminEmail: '',
           address: '',
+          city: '',
+          state: '',
+          country: 'Nigeria',
           info: '',
           type: '',
           contactPhone: '',
@@ -134,6 +336,9 @@ export default function OnboardDomainDialog({
         domainName: '',
         adminEmail: '',
         address: '',
+        city: '',
+        state: '',
+        country: 'Nigeria',
         info: '',
         type: '',
         contactPhone: '',
@@ -258,6 +463,46 @@ export default function OnboardDomainDialog({
             }}
             helperText="Physical location of the domain"
           />
+
+          <Stack direction="row" spacing={2}>
+            <TextField
+              fullWidth
+              label="City"
+              value={formData.city}
+              onChange={handleChange('city')}
+              disabled={loading}
+              helperText="City or town"
+            />
+
+            <TextField
+              fullWidth
+              label="State/Province"
+              value={formData.state}
+              onChange={handleChange('state')}
+              disabled={loading}
+              helperText="State, province, or region"
+            />
+
+            <FormControl fullWidth disabled={loading}>
+              <InputLabel>Country</InputLabel>
+              <Select
+                value={formData.country}
+                onChange={(e) =>
+                  setFormData({ ...formData, country: e.target.value })
+                }
+                label="Country"
+              >
+                <MenuItem value="">
+                  <em>Select a country</em>
+                </MenuItem>
+                {COUNTRIES.map((country) => (
+                  <MenuItem key={country} value={country}>
+                    {country}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Stack>
 
           <Stack direction="row" spacing={2}>
             <FormControl fullWidth disabled={loading}>

@@ -194,22 +194,29 @@ export const domainService = {
   // Update domain with form data (for super admin)
   async updateDomainWithFormData(
     domainId: number,
-    request: DomainOnboardingRequest,
+    request: UpdateDomainRequest,
     logoFile?: File | null
   ): Promise<ApiResponse<Domain>> {
     const formData = new FormData()
-    formData.append('domainName', request.domainName)
 
-    if (request.address) formData.append('address', request.address)
-    if (request.info) formData.append('info', request.info)
-    if (request.type) formData.append('type', request.type)
-    if (request.contactPhone)
-      formData.append('contactPhone', request.contactPhone)
-    if (request.sector) formData.append('sector', request.sector)
+    // Create data object with all fields
+    const data: any = {}
+    if (request.name) data.name = request.name
+    if (request.address) data.address = request.address
+    if (request.info) data.info = request.info
+    if (request.phone) data.phone = request.phone
+    if (request.chiefAdminEmail) data.chiefAdminEmail = request.chiefAdminEmail
+
+    // Append as JSON string to match @RequestPart("data")
+    formData.append(
+      'data',
+      new Blob([JSON.stringify(data)], { type: 'application/json' })
+    )
+
     if (logoFile) formData.append('logo', logoFile)
 
     const response = await apiClient.put<ApiResponse<Domain>>(
-      `/domains/${domainId}`,
+      `/domains/${domainId}/with-logo`,
       formData,
       {
         headers: {

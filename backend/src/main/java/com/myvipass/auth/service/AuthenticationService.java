@@ -82,6 +82,7 @@ public class AuthenticationService {
                 .accountId(account.getId())
                 .email(account.getEmail())
                 .fullName(account.getFullName())
+                .phone(account.getPhone())
                 .availableDomains(domainOptions)
                 .build();
 

@@ -29,6 +29,9 @@ public interface MembershipMapper {
     @Mapping(source = "roles", target = "roles")
     @Mapping(source = "userProfile", target = "profile")
     @Mapping(source = "membershipStatus", target = "status")
+    @Mapping(source = "membershipPosition", target = "membershipPosition")
+    @Mapping(source = "membershipUnit", target = "membershipUnit")
+    @Mapping(source = "addedBy.fullName", target = "addedByName")
     MembershipResponse toResponse(DomainMembership membership);
 
     /**

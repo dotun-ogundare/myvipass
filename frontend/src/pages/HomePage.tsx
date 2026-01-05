@@ -2,6 +2,7 @@ import React from 'react'
 import { Layout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import { DomainsPage } from './DomainsPage'
+import { DomainChiefAdminDashboard } from './DomainChiefAdminDashboard'
 
 export const HomePage: React.FC = () => {
   const { user, activeDomain, isLoading, isSuperAdmin } = useAuth()
@@ -27,6 +28,14 @@ export const HomePage: React.FC = () => {
   // Super admin sees domains management on home page
   if (isSuperAdmin) {
     return <DomainsPage />
+  }
+
+  // Domain chief admin sees their domain dashboard
+  const roles = activeDomain?.roles || ''
+  const isDomainChiefAdmin = roles.includes('DOMAIN_CHIEF_ADMIN')
+
+  if (isDomainChiefAdmin && activeDomain) {
+    return <DomainChiefAdminDashboard />
   }
 
   return (

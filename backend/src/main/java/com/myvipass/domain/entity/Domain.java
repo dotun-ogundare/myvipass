@@ -76,6 +76,24 @@ public class Domain extends BaseEntity {
     private String info;
 
     /**
+     * City
+     */
+    @Column(length = 100)
+    private String city;
+
+    /**
+     * State
+     */
+    @Column(length = 100)
+    private String state;
+
+    /**
+     * Country
+     */
+    @Column(length = 100)
+    private String country;
+
+    /**
      * URL to domain logo
      */
     @Column(name = "logo_url", length = 500)

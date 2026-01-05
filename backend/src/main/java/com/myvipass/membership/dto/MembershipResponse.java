@@ -57,6 +57,21 @@ public class MembershipResponse {
     private MembershipStatus status;
 
     /**
+     * Job title/position within the domain
+     */
+    private String membershipPosition;
+
+    /**
+     * Department/unit within the domain
+     */
+    private String membershipUnit;
+
+    /**
+     * Full name of the account that added this member
+     */
+    private String addedByName;
+
+    /**
      * User's roles in this domain
      */
     private Set<Role> roles;

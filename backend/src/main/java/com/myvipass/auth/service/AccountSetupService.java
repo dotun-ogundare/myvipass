@@ -54,55 +54,71 @@ public class AccountSetupService {
             throw new IllegalArgumentException("Setup token has expired");
         }
 
-        // Check if account with this email already exists
-        if (accountRepository.findByEmail(setupToken.getEmail()).isPresent()) {
-            throw new IllegalArgumentException("Account already exists for this email");
-        }
-
         // Retrieve the domain
         Domain domain = domainRepository.findById(setupToken.getDomainId())
                 .orElseThrow(() -> new IllegalStateException("Domain not found for setup token"));
 
-        // Create account
-        Account account = Account.builder()
-                .email(setupToken.getEmail())
-                .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .fullName(request.getFullName())
-                .phone(request.getPhone())
-                .isLocked(false) // Account is active (not locked)
-                .build();
+        // Get or create account
+        Account account = accountRepository.findByEmail(setupToken.getEmail())
+                .orElseGet(() -> {
+                    // This is for legacy domain chief admin onboarding where account doesn't exist yet
+                    Account newAccount = Account.builder()
+                            .email(setupToken.getEmail())
+                            .fullName(request.getFullName())
+                            .phone(request.getPhone())
+                            .isLocked(false)
+                            .build();
+                    return accountRepository.save(newAccount);
+                });
 
+        // Update account with password (and optionally update fullName/phone if provided)
+        account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        if (request.getFullName() != null && !request.getFullName().isBlank()) {
+            account.setFullName(request.getFullName());
+        }
+        if (request.getPhone() != null && !request.getPhone().isBlank()) {
+            account.setPhone(request.getPhone());
+        }
+        
         Account savedAccount = accountRepository.save(account);
-        log.info("Account created for email: {}", setupToken.getEmail());
+        log.info("Account password set for email: {}", setupToken.getEmail());
 
-        // Create domain membership with DOMAIN_CHIEF_ADMIN role
-        DomainMembership membership = DomainMembership.builder()
-                .account(savedAccount)
-                .domain(domain)
-                .membershipStatus(MembershipStatus.ACTIVE)
-                .build();
+        // Check if membership already exists (from addMemberWithSetup)
+        boolean membershipExists = membershipRepository.findByAccountIdAndDomainId(
+                savedAccount.getId(), domain.getId()).isPresent();
 
-        DomainMembership savedMembership = membershipRepository.save(membership);
-        log.info("Domain membership created for domain: {}", domain.getName());
+        if (!membershipExists) {
+            // Create domain membership with DOMAIN_CHIEF_ADMIN role (legacy flow)
+            DomainMembership membership = DomainMembership.builder()
+                    .account(savedAccount)
+                    .domain(domain)
+                    .membershipStatus(MembershipStatus.ACTIVE)
+                    .build();
 
-        // Assign DOMAIN_CHIEF_ADMIN role to the membership
-        DomainRole domainRole = DomainRole.builder()
-                .membership(savedMembership)
-                .role(Role.DOMAIN_CHIEF_ADMIN)
-                .build();
+            DomainMembership savedMembership = membershipRepository.save(membership);
+            log.info("Domain membership created for domain: {}", domain.getName());
 
-        domainRoleRepository.save(domainRole);
-        
-        // Add role to membership's roles collection to maintain bidirectional relationship
-        savedMembership.getRoles().add(domainRole);
-        membershipRepository.save(savedMembership);
-        
-        log.info("DOMAIN_CHIEF_ADMIN role assigned to membership");
+            // Assign DOMAIN_CHIEF_ADMIN role to the membership
+            DomainRole domainRole = DomainRole.builder()
+                    .membership(savedMembership)
+                    .role(Role.DOMAIN_CHIEF_ADMIN)
+                    .build();
 
-        // Activate domain now that chief admin is set up
-        domain.setDomainStatus(DomainStatus.ACTIVE);
-        domainRepository.save(domain);
-        log.info("Domain activated: {}", domain.getName());
+            domainRoleRepository.save(domainRole);
+            
+            // Add role to membership's roles collection to maintain bidirectional relationship
+            savedMembership.getRoles().add(domainRole);
+            membershipRepository.save(savedMembership);
+            
+            log.info("DOMAIN_CHIEF_ADMIN role assigned to membership");
+
+            // Activate domain now that chief admin is set up
+            domain.setDomainStatus(DomainStatus.ACTIVE);
+            domainRepository.save(domain);
+            log.info("Domain activated: {}", domain.getName());
+        } else {
+            log.info("Membership already exists for account and domain");
+        }
 
         // Mark token as used
         setupToken.setUsed(true);

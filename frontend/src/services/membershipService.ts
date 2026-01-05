@@ -9,7 +9,28 @@ import type {
   UpdateMembershipProfileRequest,
 } from '../types'
 
+export interface AddMemberWithSetupRequest {
+  fullName: string
+  email: string
+  phone?: string
+  domainId: number
+  role: string
+  membershipUnit?: string
+  membershipPosition?: string
+}
+
 export const membershipService = {
+  // Add member with account creation and setup email
+  async addMemberWithSetup(
+    data: AddMemberWithSetupRequest
+  ): Promise<ApiResponse<Membership>> {
+    const response = await apiClient.post<ApiResponse<Membership>>(
+      '/memberships/add-with-setup',
+      data
+    )
+    return response.data
+  },
+
   // Create membership
   async createMembership(
     data: CreateMembershipRequest

@@ -36,6 +36,11 @@ public class LoginResponse {
     private String fullName;
 
     /**
+     * User's phone number
+     */
+    private String phone;
+
+    /**
      * Available domains for selection
      */
     private List<DomainOption> availableDomains;

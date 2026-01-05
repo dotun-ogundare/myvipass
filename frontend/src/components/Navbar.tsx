@@ -26,7 +26,7 @@ export const Navbar: React.FC = () => {
   // Get user's role for display
   const getUserRole = (): string => {
     if (isSuperAdmin) {
-      return 'Super Admin'
+      return 'SUPER ADMIN'
     }
 
     const roles = activeDomain?.roles
@@ -34,19 +34,11 @@ export const Navbar: React.FC = () => {
       const roleList = roles.split(',').map((r) => r.trim())
       const primaryRole = roleList[0]
 
-      const roleName = primaryRole.startsWith('ROLE_')
-        ? primaryRole.substring(5)
-        : primaryRole
-
-      return roleName
-        .split('_')
-        .map(
-          (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-        )
-        .join(' ')
+      // Remove DOMAIN_ prefix and replace underscores with spaces
+      return primaryRole.replace(/^DOMAIN_/, '').replace(/_/g, ' ')
     }
 
-    return 'User'
+    return 'USER'
   }
 
   return (

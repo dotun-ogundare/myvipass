@@ -98,4 +98,16 @@ export const accountService = {
     )
     return response.data
   },
+
+  // Update account profile
+  async updateAccount(
+    accountId: number,
+    data: { fullName?: string; phone?: string }
+  ): Promise<ApiResponse<Account>> {
+    const response = await apiClient.put<ApiResponse<Account>>(
+      `/accounts/${accountId}`,
+      data
+    )
+    return response.data
+  },
 }

@@ -1,6 +1,8 @@
 package com.myvipass.membership.service;
 
 import com.myvipass.account.repository.AccountRepository;
+import com.myvipass.auth.entity.AccountSetupToken;
+import com.myvipass.auth.repository.AccountSetupTokenRepository;
 import com.myvipass.common.enums.MembershipStatus;
 import com.myvipass.common.enums.Role;
 import com.myvipass.common.exception.ResourceAlreadyExistsException;
@@ -8,6 +10,7 @@ import com.myvipass.common.exception.ResourceNotFoundException;
 import com.myvipass.common.exception.ValidationException;
 import com.myvipass.account.entity.Account;
 import com.myvipass.domain.entity.Domain;
+import com.myvipass.membership.dto.AddMemberWithSetupRequest;
 import com.myvipass.membership.entity.DomainMembership;
 import com.myvipass.membership.entity.DomainRole;
 import com.myvipass.membership.entity.DomainUserProfile;
@@ -22,15 +25,20 @@ import com.myvipass.membership.mapper.MembershipMapper;
 import com.myvipass.membership.repository.DomainMembershipRepository;
 import com.myvipass.membership.repository.DomainRoleRepository;
 import com.myvipass.membership.repository.DomainUserProfileRepository;
+import com.myvipass.messaging.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -48,8 +56,16 @@ public class MembershipService {
     private final DomainUserProfileRepository profileRepository;
     private final AccountRepository accountRepository;
     private final DomainRepository domainRepository;
+    private final AccountSetupTokenRepository setupTokenRepository;
+    private final EmailService emailService;
     private final MembershipMapper membershipMapper;
     private final DomainUserProfileMapper profileMapper;
+
+    @Value("${app.setup.base-url:http://localhost:5173/setup-password}")
+    private String setupBaseUrl;
+
+    @Value("${app.setup.token-validity-hours:48}")
+    private int tokenValidityHours;
 
     /**
      * Add a member to a domain with specific roles.
@@ -83,11 +99,17 @@ public class MembershipService {
         // Validate roles
         validateRoles(request.getRoles());
 
+        // Get current user who is adding this member
+        Long currentAccountId = com.myvipass.common.security.DomainContextHolder.getAccountId();
+        Account addedByAccount = accountRepository.findById(currentAccountId)
+                .orElse(null);
+
         // Create membership
         DomainMembership membership = DomainMembership.builder()
                 .account(account)
                 .domain(domain)
                 .membershipStatus(MembershipStatus.ACTIVE)
+                .addedBy(addedByAccount)
                 .build();
 
         DomainMembership savedMembership = membershipRepository.save(membership);
@@ -304,6 +326,171 @@ public class MembershipService {
                 .orElseThrow(() -> new ResourceNotFoundException("Profile not found for membership: " + membershipId));
         
         return profileMapper.toResponse(profile);
+    }
+
+    /**
+     * Add member with account creation and setup email.
+     * 
+     * <p>Creates account if doesn't exist, adds to domain with role, and sends setup email.</p>
+     * <p>Used by DOMAIN_CHIEF_ADMIN to onboard new members to their domain.</p>
+     * 
+     * @param request member details with role
+     * @return created membership
+     */
+    @Transactional
+    public MembershipResponse addMemberWithSetup(AddMemberWithSetupRequest request) {
+        log.info("Adding member with setup: email={}, domainId={}, role={}", 
+                request.getEmail(), request.getDomainId(), request.getRole());
+
+        // Verify domain exists
+        Domain domain = domainRepository.findById(request.getDomainId())
+                .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + request.getDomainId()));
+
+        // Check if account exists, create if not
+        Optional<Account> existingAccount = accountRepository.findByEmailIgnoreCase(request.getEmail());
+        Account account;
+        boolean isNewAccount = false;
+        boolean hasExistingPassword = false;
+
+        if (existingAccount.isPresent()) {
+            account = existingAccount.get();
+            hasExistingPassword = !account.getPasswordHash().equals("PENDING_SETUP");
+            log.info("Account already exists for email: {}, hasPassword: {}", request.getEmail(), hasExistingPassword);
+            
+            // Check if already a member of this domain
+            if (membershipRepository.findByAccountIdAndDomainId(account.getId(), request.getDomainId()).isPresent()) {
+                throw new ResourceAlreadyExistsException(
+                    "This user is already a member of the domain"
+                );
+            }
+            
+            // Update account name and phone if they were not set before (PENDING_SETUP accounts)
+            if (!hasExistingPassword) {
+                account.setFullName(request.getFullName());
+                account.setPhone(request.getPhone());
+                account = accountRepository.save(account);
+            }
+        } else {
+            // Create new account
+            account = Account.builder()
+                    .email(request.getEmail())
+                    .fullName(request.getFullName())
+                    .phone(request.getPhone())
+                    .passwordHash("PENDING_SETUP") // Temporary - will be set during setup
+                    .isLocked(false)
+                    .build();
+            account = accountRepository.save(account);
+            isNewAccount = true;
+            log.info("Created new account for email: {}, accountId: {}", request.getEmail(), account.getId());
+        }
+
+        // Parse and validate role
+        Role memberRole;
+        try {
+            String roleStr = request.getRole().toUpperCase();
+            // Remove ROLE_ prefix if present
+            if (roleStr.startsWith("ROLE_")) {
+                roleStr = roleStr.substring(5);
+            }
+            // Ensure DOMAIN_ prefix for domain roles
+            if (!roleStr.startsWith("DOMAIN_")) {
+                roleStr = "DOMAIN_" + roleStr;
+            }
+            memberRole = Role.valueOf(roleStr);
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("Invalid role: " + request.getRole());
+        }
+
+        // Validate role is a domain role
+        Set<Role> roles = new HashSet<>();
+        roles.add(Role.DOMAIN_USER); // Always add DOMAIN_USER
+        if (memberRole != Role.DOMAIN_USER) {
+            roles.add(memberRole);
+        }
+        validateRoles(roles);
+
+        // Get current user who is adding this member
+        Long currentAccountId = com.myvipass.common.security.DomainContextHolder.getAccountId();
+        Account addedByAccount = accountRepository.findById(currentAccountId)
+                .orElse(null);
+
+        // Create membership
+        DomainMembership membership = DomainMembership.builder()
+                .account(account)
+                .domain(domain)
+                .membershipStatus(MembershipStatus.ACTIVE)
+                .membershipPosition(request.getMembershipPosition())
+                .membershipUnit(request.getMembershipUnit())
+                .addedBy(addedByAccount)
+                .build();
+        DomainMembership savedMembership = membershipRepository.save(membership);
+
+        // Create roles
+        Set<DomainRole> domainRoles = roles.stream()
+                .map(role -> DomainRole.builder()
+                        .membership(savedMembership)
+                        .role(role)
+                        .build())
+                .collect(Collectors.toSet());
+        roleRepository.saveAll(domainRoles);
+        savedMembership.setRoles(domainRoles);
+
+        // Prepare role display string
+        String roleDisplay = memberRole.name()
+                .replace("ROLE_DOMAIN_", "")
+                .replace("_", " ")
+                .toLowerCase();
+        roleDisplay = Character.toUpperCase(roleDisplay.charAt(0)) + roleDisplay.substring(1);
+
+        // Send appropriate email based on account status
+        try {
+            if (hasExistingPassword) {
+                // User already has an account with password - send notification email only
+                emailService.sendExistingMemberDomainNotification(
+                        account.getEmail(),
+                        account.getFullName(),
+                        domain.getName(),
+                        roleDisplay
+                );
+                log.info("Domain notification email sent to existing user: {}", request.getEmail());
+            } else {
+                // New account or account pending setup - send setup email with token
+                String token = UUID.randomUUID().toString();
+                LocalDateTime expiryDate = LocalDateTime.now().plusHours(tokenValidityHours);
+                
+                AccountSetupToken setupToken = AccountSetupToken.builder()
+                        .token(token)
+                        .email(account.getEmail())
+                        .domainId(domain.getId())
+                        .expiryDate(expiryDate)
+                        .build();
+                setupTokenRepository.save(setupToken);
+
+                String setupUrl = setupBaseUrl + "?token=" + token;
+                emailService.sendMemberAddedEmail(
+                        request.getEmail(),
+                        account.getFullName(),
+                        domain.getName(),
+                        roleDisplay,
+                        setupUrl,
+                        tokenValidityHours
+                );
+                log.info("Setup email sent to: {}", request.getEmail());
+            }
+        } catch (Exception e) {
+            log.error("Failed to send email to: {}", request.getEmail(), e);
+            // Don't fail the entire operation if email fails
+        }
+
+        log.info("Member added successfully: accountId={}, domainId={}, roles={}, hasExistingPassword={}", 
+                account.getId(), request.getDomainId(), roles, hasExistingPassword);
+
+        // Reload with full details
+        DomainMembership fullMembership = membershipRepository
+                .findByIdWithDetails(savedMembership.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + savedMembership.getId()));
+
+        return membershipMapper.toResponse(fullMembership);
     }
 
     /**

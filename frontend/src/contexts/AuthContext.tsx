@@ -9,6 +9,8 @@ interface User {
   email: string
   firstName: string
   lastName: string
+  fullName?: string
+  phone?: string
 }
 
 interface AuthContextType {
@@ -95,18 +97,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const response = await authService.login({ email, password })
       const data = response.data
 
-      // Store tokens
-      localStorage.setItem('accessToken', data.accessToken)
-      localStorage.setItem('refreshToken', data.refreshToken)
+      console.log('AuthContext - Login response data:', data)
+      console.log('AuthContext - fullName value:', data.fullName)
+
+      // Store tokens if provided (for single domain auto-login)
+      if (data.token) {
+        localStorage.setItem('accessToken', data.token)
+      }
 
       // Store user info
       const userData: User = {
         accountId: data.accountId,
-        username: data.username,
+        username: data.email, // Use email as username
         email: data.email,
-        firstName: data.firstName,
-        lastName: data.lastName,
+        firstName: '', // Not provided by backend
+        lastName: '', // Not provided by backend
+        fullName: data.fullName,
+        phone: data.phone,
       }
+      console.log('AuthContext - Created userData:', userData)
       setUser(userData)
       localStorage.setItem('user', JSON.stringify(userData))
 

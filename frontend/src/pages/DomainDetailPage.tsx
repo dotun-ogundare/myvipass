@@ -266,7 +266,9 @@ export const DomainDetailPage: React.FC = () => {
                     borderRadius: '6px',
                   }}
                 >
-                  <p style={{ fontWeight: '500' }}>{membership.accountName}</p>
+                  <p style={{ fontWeight: '500' }}>
+                    {membership.accountFullName}
+                  </p>
                   <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
                     {membership.roles.join(', ')}
                   </p>

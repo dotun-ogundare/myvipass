@@ -84,18 +84,43 @@ public class AccountService {
 
     /**
      * Get all active accounts with pagination.
+     * For DOMAIN_CHIEF_ADMIN, returns only accounts in their domain.
+     * For SUPER_ADMIN, returns all accounts.
      * 
      * @param pageable pagination parameters
      * @return page of accounts
      */
     @Transactional(readOnly = true)
     public Page<AccountResponse> getAllActiveAccounts(Pageable pageable) {
-        return accountRepository.findAllActive(pageable)
-                .map(accountMapper::toResponse);
+        // Check if current user is SUPER_ADMIN
+        boolean isSuperAdmin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getAuthorities()
+                .stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        
+        if (isSuperAdmin) {
+            // Super admin sees all accounts
+            return accountRepository.findAllActive(pageable)
+                    .map(accountMapper::toResponse);
+        } else {
+            // Domain chief admin sees only accounts in their domain
+            try {
+                Long domainId = com.myvipass.common.security.DomainContextHolder.getActiveDomainId();
+                return accountRepository.findByDomainId(domainId, pageable)
+                        .map(accountMapper::toResponse);
+            } catch (Exception e) {
+                log.error("Failed to get domain context for non-super-admin user", e);
+                throw com.myvipass.common.exception.UnauthorizedException.domainAccessDenied();
+            }
+        }
     }
 
     /**
      * Search accounts by email pattern.
+     * For DOMAIN_CHIEF_ADMIN, searches only accounts in their domain.
+     * For SUPER_ADMIN, searches all accounts.
      * 
      * @param emailPattern email search pattern
      * @param pageable pagination parameters
@@ -103,8 +128,29 @@ public class AccountService {
      */
     @Transactional(readOnly = true)
     public Page<AccountResponse> searchAccountsByEmail(String emailPattern, Pageable pageable) {
-        return accountRepository.findByEmailContainingIgnoreCase(emailPattern, pageable)
-                .map(accountMapper::toResponse);
+        // Check if current user is SUPER_ADMIN
+        boolean isSuperAdmin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getAuthorities()
+                .stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        
+        if (isSuperAdmin) {
+            // Super admin searches all accounts
+            return accountRepository.findByEmailContainingIgnoreCase(emailPattern, pageable)
+                    .map(accountMapper::toResponse);
+        } else {
+            // Domain chief admin searches only within their domain
+            try {
+                Long domainId = com.myvipass.common.security.DomainContextHolder.getActiveDomainId();
+                return accountRepository.findByDomainIdAndEmailContaining(domainId, emailPattern, pageable)
+                        .map(accountMapper::toResponse);
+            } catch (Exception e) {
+                log.error("Failed to get domain context for non-super-admin user", e);
+                throw com.myvipass.common.exception.UnauthorizedException.domainAccessDenied();
+            }
+        }
     }
 
     /**

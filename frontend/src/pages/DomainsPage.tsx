@@ -75,6 +75,7 @@ export function DomainsPage() {
     chiefAdminEmail: '',
   })
   const [logoPreview, setLogoPreview] = useState<string>('')
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const [editLoading, setEditLoading] = useState(false)
 
   // Status toggle dialog state
@@ -164,6 +165,7 @@ export function DomainsPage() {
     setEditDialogOpen(false)
     setSelectedDomain(null)
     setLogoPreview('')
+    setLogoFile(null)
   }
 
   const handleEditSubmit = async () => {
@@ -172,20 +174,37 @@ export function DomainsPage() {
     setEditLoading(true)
     setError('')
     try {
-      const request: any = {
-        name: editFormData.domainName,
-        address: editFormData.address,
-        phone: editFormData.contactPhone,
-        info: editFormData.info,
-        chiefAdminEmail: editFormData.chiefAdminEmail,
+      if (logoFile) {
+        // Use FormData endpoint if logo is being updated
+        const request: any = {
+          domainName: editFormData.domainName,
+          address: editFormData.address,
+          contactPhone: editFormData.contactPhone,
+          info: editFormData.info,
+          type: editFormData.type,
+        }
+        await domainService.updateDomainWithFormData(
+          selectedDomain.id,
+          request,
+          logoFile
+        )
+      } else {
+        // Use regular JSON endpoint if no logo update
+        const request: any = {
+          name: editFormData.domainName,
+          address: editFormData.address,
+          phone: editFormData.contactPhone,
+          info: editFormData.info,
+          chiefAdminEmail: editFormData.chiefAdminEmail,
+        }
+        await domainService.updateDomain(selectedDomain.id, request)
       }
-      await domainService.updateDomain(selectedDomain.id, request)
       await refetch()
-      setSuccessMessage('Client updated successfully!')
+      setSuccessMessage('Domain updated successfully!')
       setSnackbarOpen(true)
       handleEditClose()
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update client')
+      setError(err.response?.data?.message || 'Failed to update domain')
     } finally {
       setEditLoading(false)
     }
@@ -225,6 +244,7 @@ export function DomainsPage() {
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
+      setLogoFile(file)
       setLogoPreview(URL.createObjectURL(file))
     }
   }

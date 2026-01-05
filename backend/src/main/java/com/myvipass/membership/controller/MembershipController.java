@@ -43,6 +43,29 @@ public class MembershipController {
     private final MembershipService membershipService;
 
     /**
+     * Add a member with account creation and setup email.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can add members with this endpoint.
+     * Creates account if doesn't exist, adds to domain, and sends setup email.</p>
+     * 
+     * @param request member details with role
+     * @return created membership
+     */
+    @RequiresDomainChiefAdmin
+    @PostMapping("/add-with-setup")
+    public ResponseEntity<ApiResponse<MembershipResponse>> addMemberWithSetup(
+            @Valid @RequestBody AddMemberWithSetupRequest request) {
+        log.info("Add member with setup request: email={}, domainId={}, role={}", 
+                request.getEmail(), request.getDomainId(), request.getRole());
+        
+        MembershipResponse response = membershipService.addMemberWithSetup(request);
+        
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Member added successfully. Setup email sent.", response));
+    }
+
+    /**
      * Add a member to a domain.
      * 
      * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can add members.</p>

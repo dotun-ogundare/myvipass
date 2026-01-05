@@ -71,4 +71,37 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
      */
     @Query("SELECT a FROM Account a WHERE a.id = :id AND a.isLocked = false")
     Optional<Account> findByIdAndNotLocked(@Param("id") Long id);
+
+    /**
+     * Finds all accounts that are members of a specific domain with pagination.
+     * Used by DOMAIN_CHIEF_ADMIN to see only accounts in their domain.
+     * 
+     * @param domainId Domain ID
+     * @param pageable Pagination parameters
+     * @return Page of accounts in the domain
+     */
+    @Query("SELECT DISTINCT a FROM Account a " +
+           "JOIN DomainMembership m ON m.account.id = a.id " +
+           "WHERE m.domain.id = :domainId AND m.membershipStatus = 'ACTIVE'")
+    Page<Account> findByDomainId(@Param("domainId") Long domainId, Pageable pageable);
+
+    /**
+     * Search accounts by email pattern within a specific domain.
+     * Used by DOMAIN_CHIEF_ADMIN to search only within their domain.
+     * 
+     * @param domainId Domain ID
+     * @param email Email pattern to search
+     * @param pageable Pagination parameters
+     * @return Page of matching accounts in the domain
+     */
+    @Query("SELECT DISTINCT a FROM Account a " +
+           "JOIN DomainMembership m ON m.account.id = a.id " +
+           "WHERE m.domain.id = :domainId " +
+           "AND m.membershipStatus = 'ACTIVE' " +
+           "AND LOWER(a.email) LIKE LOWER(CONCAT('%', :email, '%'))")
+    Page<Account> findByDomainIdAndEmailContaining(
+        @Param("domainId") Long domainId,
+        @Param("email") String email,
+        Pageable pageable
+    );
 }

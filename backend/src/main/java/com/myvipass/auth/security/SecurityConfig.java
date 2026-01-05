@@ -67,6 +67,9 @@ public class SecurityConfig {
                 .requestMatchers("/health", "/actuator/health").permitAll()
                 .requestMatchers("/bootstrap/**").permitAll()
                 
+                // Static resources - logos (publicly accessible)
+                .requestMatchers("/uploads/logos/**").permitAll()
+                
                 // Swagger/OpenAPI
                 .requestMatchers(
                     "/api-docs/**",

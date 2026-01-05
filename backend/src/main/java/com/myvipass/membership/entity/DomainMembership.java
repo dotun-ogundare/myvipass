@@ -84,6 +84,18 @@ public class DomainMembership extends BaseEntity {
     private Account addedBy;
 
     /**
+     * Job title/position of the member within the domain
+     */
+    @Column(name = "membership_position", length = 100)
+    private String membershipPosition;
+
+    /**
+     * Department/unit of the member within the domain
+     */
+    @Column(name = "membership_unit", length = 100)
+    private String membershipUnit;
+
+    /**
      * Roles assigned to this membership
      */
     @OneToMany(mappedBy = "membership", cascade = CascadeType.ALL, orphanRemoval = true)

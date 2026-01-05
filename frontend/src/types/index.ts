@@ -159,6 +159,9 @@ export interface DomainOnboardingRequest {
   domainName: string
   adminEmail: string
   address?: string
+  city?: string
+  state?: string
+  country?: string
   info?: string
   type?: string
   contactPhone?: string
@@ -215,10 +218,12 @@ export type MembershipStatus =
   (typeof MembershipStatus)[keyof typeof MembershipStatus]
 
 export interface Membership {
-  membershipId: number
+  id: number
+  membershipId?: number // Alias for backward compatibility
   accountId: number
   domainId: number
-  accountName: string
+  accountFullName: string
+  accountEmail: string
   domainName: string
   status: MembershipStatus
   roles: string[]
@@ -229,6 +234,10 @@ export interface Membership {
   profileTitle?: string
   profileDepartment?: string
   profileOfficeLocation?: string
+  membershipPosition?: string
+  membershipUnit?: string
+  addedByName?: string
+  createdAt?: string
 }
 
 export interface CreateMembershipRequest {

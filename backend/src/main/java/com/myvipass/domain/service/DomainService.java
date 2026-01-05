@@ -54,6 +54,7 @@ public class DomainService {
     private final AccountSetupTokenRepository setupTokenRepository;
     private final EmailService emailService;
     private final DomainMapper domainMapper;
+    private final com.myvipass.common.service.FileStorageService fileStorageService;
 
     @Value("${app.setup.base-url:http://localhost:5173/setup-password}")
     private String setupBaseUrl;
@@ -93,13 +94,36 @@ public class DomainService {
 
     /**
      * Get domain by ID.
+     * For SUPER_ADMIN, can view any domain.
+     * For DOMAIN_CHIEF_ADMIN, can only view their own domain.
      * 
      * @param domainId domain ID
      * @return domain details
      * @throws ResourceNotFoundException if domain not found
+     * @throws UnauthorizedException if user tries to access another domain
      */
     @Transactional(readOnly = true)
     public DomainResponse getDomainById(Long domainId) {
+        // Check if current user is SUPER_ADMIN
+        boolean isSuperAdmin = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        
+        // If not super admin, verify they're accessing their own domain
+        if (!isSuperAdmin) {
+            try {
+                Long userDomainId = com.myvipass.common.security.DomainContextHolder.getActiveDomainId();
+                if (!userDomainId.equals(domainId)) {
+                    log.warn("DOMAIN_CHIEF_ADMIN attempted to access another domain. UserDomain: {}, RequestedDomain: {}", 
+                            userDomainId, domainId);
+                    throw com.myvipass.common.exception.UnauthorizedException.domainAccessDenied();
+                }
+            } catch (com.myvipass.common.exception.DomainContextException e) {
+                log.error("Failed to get domain context for non-super-admin user", e);
+                throw com.myvipass.common.exception.UnauthorizedException.domainAccessDenied();
+            }
+        }
+        
         Domain domain = domainRepository.findById(domainId)
                 .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + domainId));
         
@@ -112,27 +136,15 @@ public class DomainService {
 
     /**
      * Get all active domains with pagination.
-     * For SUPER_ADMIN, returns all domains regardless of status.
-     * For other users, returns only active domains.
+     * Only called by SUPER_ADMIN (enforced at controller level).
      * 
      * @param pageable pagination parameters
      * @return page of domains
      */
     @Transactional(readOnly = true)
     public Page<DomainResponse> getAllActiveDomains(Pageable pageable) {
-        // Check if current user is SUPER_ADMIN
-        boolean isSuperAdmin = SecurityContextHolder.getContext().getAuthentication()
-                .getAuthorities().stream()
-                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN"));
-        
-        Page<Domain> domainPage;
-        if (isSuperAdmin) {
-            // Super admin sees all domains including suspended/archived
-            domainPage = domainRepository.findAll(pageable);
-        } else {
-            // Regular users only see active domains
-            domainPage = domainRepository.findAllActive(pageable);
-        }
+        // This method is only accessible by SUPER_ADMIN (enforced by @RequiresSuperAdmin at controller)
+        Page<Domain> domainPage = domainRepository.findAll(pageable);
         
         return domainPage.map(domain -> {
             DomainResponse response = domainMapper.toResponse(domain);
@@ -182,6 +194,7 @@ public class DomainService {
 
     /**
      * Get active domains by type.
+     * Only called by SUPER_ADMIN (enforced at controller level).
      * 
      * @param type domain type
      * @param pageable pagination parameters
@@ -189,6 +202,7 @@ public class DomainService {
      */
     @Transactional(readOnly = true)
     public Page<DomainResponse> getDomainsByType(DomainType type, Pageable pageable) {
+        // This method is only accessible by SUPER_ADMIN (enforced by @RequiresSuperAdmin at controller)
         return domainRepository.findActiveByType(type, pageable)
                 .map(domain -> {
                     DomainResponse response = domainMapper.toResponse(domain);
@@ -201,6 +215,7 @@ public class DomainService {
 
     /**
      * Search domains by name.
+     * Only called by SUPER_ADMIN (enforced at controller level).
      * 
      * @param namePattern name search pattern
      * @param pageable pagination parameters
@@ -208,6 +223,7 @@ public class DomainService {
      */
     @Transactional(readOnly = true)
     public Page<DomainResponse> searchDomainsByName(String namePattern, Pageable pageable) {
+        // This method is only accessible by SUPER_ADMIN (enforced by @RequiresSuperAdmin at controller)
         return domainRepository.searchByName(namePattern, pageable)
                 .map(domain -> {
                     DomainResponse response = domainMapper.toResponse(domain);
@@ -241,16 +257,37 @@ public class DomainService {
     /**
      * Update domain details.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can update domains.</p>
+     * <p>SUPER_ADMIN can update any domain. DOMAIN_CHIEF_ADMIN can only update their own domain.</p>
      * 
      * @param domainId domain ID
      * @param request update details
      * @return updated domain
      * @throws ResourceNotFoundException if domain not found
+     * @throws UnauthorizedException if user tries to update another domain
      */
     @Transactional
     public DomainResponse updateDomain(Long domainId, UpdateDomainRequest request) {
         log.info("Updating domain: {}", domainId);
+
+        // Check if current user is SUPER_ADMIN
+        boolean isSuperAdmin = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        
+        // If not super admin, verify they're updating their own domain
+        if (!isSuperAdmin) {
+            try {
+                Long userDomainId = com.myvipass.common.security.DomainContextHolder.getActiveDomainId();
+                if (!userDomainId.equals(domainId)) {
+                    log.warn("DOMAIN_CHIEF_ADMIN attempted to update another domain. UserDomain: {}, RequestedDomain: {}", 
+                            userDomainId, domainId);
+                    throw com.myvipass.common.exception.UnauthorizedException.domainAccessDenied();
+                }
+            } catch (com.myvipass.common.exception.DomainContextException e) {
+                log.error("Failed to get domain context for non-super-admin user", e);
+                throw com.myvipass.common.exception.UnauthorizedException.domainAccessDenied();
+            }
+        }
 
         Domain domain = domainRepository.findById(domainId)
                 .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + domainId));
@@ -275,6 +312,55 @@ public class DomainService {
         Domain updatedDomain = domainRepository.save(domain);
         
         log.info("Domain updated successfully: {}", domainId);
+        
+        DomainResponse response = domainMapper.toResponse(updatedDomain);
+        response.setActiveMemberCount(membershipRepository.countActiveMembersByDomainId(domainId));
+        enrichWithChiefAdminInfo(response, domainId);
+        
+        return response;
+    }
+
+    /**
+     * Update domain with logo upload.
+     */
+    public DomainResponse updateDomainWithLogo(Long domainId, UpdateDomainRequest request, org.springframework.web.multipart.MultipartFile logoFile) {
+        log.info("Updating domain with logo: {}", domainId);
+
+        Domain domain = domainRepository.findById(domainId)
+                .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + domainId));
+
+        // Validate event dates if provided
+        if (domain.getType() == DomainType.EVENT) {
+            validateEventDates(
+                request.getEventStartDate() != null ? request.getEventStartDate() : domain.getStartDate(),
+                request.getEventEndDate() != null ? request.getEventEndDate() : domain.getEndDate()
+            );
+        }
+
+        // Handle chief admin email change if provided
+        if (request.getChiefAdminEmail() != null && !request.getChiefAdminEmail().trim().isEmpty()) {
+            handleChiefAdminChange(domain, request.getChiefAdminEmail().trim());
+        }
+
+        // Update entity
+        domainMapper.updateEntity(request, domain);
+
+        // Handle logo upload if provided
+        if (logoFile != null && !logoFile.isEmpty()) {
+            try {
+                String logoPath = fileStorageService.storeLogo(logoFile, domain.getId());
+                domain.setLogoUrl(logoPath);
+                log.info("Logo uploaded successfully for domain {}: {}", domainId, logoPath);
+            } catch (Exception e) {
+                log.error("Failed to upload logo for domain {}", domainId, e);
+                throw new RuntimeException("Failed to upload logo: " + e.getMessage());
+            }
+        }
+
+        // Save changes
+        Domain updatedDomain = domainRepository.save(domain);
+        
+        log.info("Domain updated successfully with logo: {}", domainId);
         
         DomainResponse response = domainMapper.toResponse(updatedDomain);
         response.setActiveMemberCount(membershipRepository.countActiveMembersByDomainId(domainId));

@@ -90,7 +90,7 @@ export const MembershipsPage: React.FC = () => {
                   {data.data.content.map((membership) => (
                     <tr key={membership.membershipId}>
                       <td style={{ fontWeight: '500' }}>
-                        {membership.accountName}
+                        {membership.accountFullName}
                       </td>
                       <td>
                         <div
