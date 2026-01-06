@@ -10,6 +10,44 @@ export const SelectDomainPage: React.FC = () => {
   const { availableDomains, selectDomain, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
 
+  // Format roles to show only the highest role
+  const formatRoles = (rolesString: string): string => {
+    if (!rolesString) return 'User'
+
+    const roleHierarchy: Record<string, number> = {
+      DOMAIN_CHIEF_ADMIN: 4,
+      CHIEF_ADMIN: 4,
+      DOMAIN_ADMIN: 3,
+      ADMIN: 3,
+      DOMAIN_SECURITY_CONTROL: 2,
+      SECURITY_CONTROL: 2,
+      DOMAIN_USER: 1,
+      USER: 1,
+    }
+
+    const roles = rolesString.split(',').map((r) => r.trim())
+
+    // Find the highest role
+    let highestRole = roles[0]
+    let highestPriority = 0
+
+    roles.forEach((role) => {
+      const cleaned = role.replace('ROLE_', '').replace('DOMAIN_', '')
+      const priority = roleHierarchy[cleaned] || 0
+      if (priority > highestPriority) {
+        highestPriority = priority
+        highestRole = role
+      }
+    })
+
+    // Format the highest role for display
+    const cleaned = highestRole.replace('ROLE_', '').replace('DOMAIN_', '')
+    return cleaned
+      .split('_')
+      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+      .join(' ')
+  }
+
   // Redirect super admins to dashboard
   useEffect(() => {
     if (isSuperAdmin) {
@@ -85,21 +123,17 @@ export const SelectDomainPage: React.FC = () => {
               const selectedDomain = availableDomains.find(
                 (d) => d.domainId === selectedDomainId
               )
-              const roles = selectedDomain?.roles
-                ? selectedDomain.roles.split(',').map((r) => r.trim())
-                : []
-              return roles.length > 0 ? (
+              const roleDisplay = selectedDomain?.roles
+                ? formatRoles(selectedDomain.roles)
+                : 'User'
+              return (
                 <div style={rolesContainerStyle}>
-                  <p style={rolesLabelStyle}>Your roles:</p>
+                  <p style={rolesLabelStyle}>Your role:</p>
                   <div style={rolesListStyle}>
-                    {roles.map((role) => (
-                      <span key={role} className="badge badge-info">
-                        {role}
-                      </span>
-                    ))}
+                    <span className="badge badge-info">{roleDisplay}</span>
                   </div>
                 </div>
-              ) : null
+              )
             })()}
 
           <button

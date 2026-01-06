@@ -10,6 +10,7 @@ import com.myvipass.domain.dto.DomainResponse;
 import com.myvipass.domain.dto.UpdateDomainRequest;
 import com.myvipass.domain.service.DomainOnboardingService;
 import com.myvipass.domain.service.DomainService;
+import com.myvipass.common.security.SecurityAnnotations.RequiresDomainAdmin;
 import com.myvipass.common.security.SecurityAnnotations.RequiresDomainChiefAdmin;
 import com.myvipass.common.security.SecurityAnnotations.RequiresSuperAdmin;
 import jakarta.validation.Valid;
@@ -102,12 +103,12 @@ public class DomainController {
     /**
      * Get domain by ID.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can view domains.</p>
+     * <p>SUPER_ADMIN, DOMAIN_CHIEF_ADMIN, or DOMAIN_ADMIN can view domains.</p>
      * 
      * @param domainId domain ID
      * @return domain details
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @GetMapping("/{domainId}")
     public ResponseEntity<ApiResponse<DomainResponse>> getDomainById(@PathVariable Long domainId) {
         log.info("Get domain request for ID: {}", domainId);

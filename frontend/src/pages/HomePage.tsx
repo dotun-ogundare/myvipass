@@ -30,11 +30,12 @@ export const HomePage: React.FC = () => {
     return <DomainsPage />
   }
 
-  // Domain chief admin sees their domain dashboard
+  // Domain chief admin and domain admin see their domain dashboard
   const roles = activeDomain?.roles || ''
   const isDomainChiefAdmin = roles.includes('DOMAIN_CHIEF_ADMIN')
+  const isDomainAdmin = roles.includes('DOMAIN_ADMIN')
 
-  if (isDomainChiefAdmin && activeDomain) {
+  if ((isDomainChiefAdmin || isDomainAdmin) && activeDomain) {
     return <DomainChiefAdminDashboard />
   }
 

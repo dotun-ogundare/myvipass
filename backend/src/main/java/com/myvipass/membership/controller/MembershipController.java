@@ -4,6 +4,7 @@ import com.myvipass.common.dto.ApiResponse;
 import com.myvipass.common.dto.PageResponse;
 import com.myvipass.membership.dto.*;
 import com.myvipass.membership.service.MembershipService;
+import com.myvipass.common.security.SecurityAnnotations.RequiresDomainAdmin;
 import com.myvipass.common.security.SecurityAnnotations.RequiresDomainChiefAdmin;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -45,13 +46,13 @@ public class MembershipController {
     /**
      * Add a member with account creation and setup email.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can add members with this endpoint.
+     * <p>DOMAIN_CHIEF_ADMIN, DOMAIN_ADMIN, or SUPER_ADMIN can add members with this endpoint.
      * Creates account if doesn't exist, adds to domain, and sends setup email.</p>
      * 
      * @param request member details with role
      * @return created membership
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PostMapping("/add-with-setup")
     public ResponseEntity<ApiResponse<MembershipResponse>> addMemberWithSetup(
             @Valid @RequestBody AddMemberWithSetupRequest request) {
@@ -68,12 +69,12 @@ public class MembershipController {
     /**
      * Add a member to a domain.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can add members.</p>
+     * <p>DOMAIN_CHIEF_ADMIN, DOMAIN_ADMIN, or SUPER_ADMIN can add members.</p>
      * 
      * @param request member addition details
      * @return created membership
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PostMapping
     public ResponseEntity<ApiResponse<MembershipResponse>> addMember(
             @Valid @RequestBody AddMemberRequest request) {
@@ -115,7 +116,7 @@ public class MembershipController {
      * @param pageable pagination parameters
      * @return page of memberships
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @GetMapping("/domain/{domainId}")
     public ResponseEntity<ApiResponse<PageResponse<MembershipResponse>>> getMembersByDomain(
             @PathVariable Long domainId,

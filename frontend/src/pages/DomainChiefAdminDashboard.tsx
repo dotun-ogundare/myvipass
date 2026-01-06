@@ -32,6 +32,7 @@ import {
   FormHelperText,
   IconButton,
   Tooltip,
+  Avatar,
 } from '@mui/material'
 import {
   Add,
@@ -49,6 +50,7 @@ import {
   ExpandMore,
   ExpandLess,
   SwapHoriz,
+  Info,
 } from '@mui/icons-material'
 import { membershipService } from '../services/membershipService'
 import { accountService } from '../services/accountService'
@@ -59,6 +61,18 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const { activeDomain, user, availableDomains, selectDomain } = useAuth()
   const [page, setPage] = useState(0)
   const size = 20
+
+  // Check if user is chief admin (vs regular admin)
+  const checkRole = (roleToCheck: string): boolean => {
+    if (!activeDomain?.roles) return false
+    const rolesStr = Array.isArray(activeDomain.roles)
+      ? activeDomain.roles.join(',')
+      : String(activeDomain.roles)
+    return rolesStr.includes(roleToCheck)
+  }
+
+  const isDomainChiefAdmin = checkRole('DOMAIN_CHIEF_ADMIN')
+  const isDomainAdmin = checkRole('DOMAIN_ADMIN')
 
   // Sorting state
   const [sortBy, setSortBy] = useState<string>('accountFullName')
@@ -166,7 +180,11 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     }
   }
 
-  const formatRoles = (roles: string[]) => {
+  const formatRoles = (roles: string[] | undefined) => {
+    if (!roles || roles.length === 0) {
+      return 'User'
+    }
+
     // Role hierarchy: CHIEF_ADMIN > ADMIN > SECURITY_CONTROL > USER
     const roleHierarchy = {
       DOMAIN_CHIEF_ADMIN: 4,
@@ -208,6 +226,14 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     return `${day}-${month}-${year}`
   }
 
+  // Helper to check if a member is a domain admin (for restricting actions)
+  const isMemberAdmin = (membership: any): boolean => {
+    if (!membership.roles) return false
+    return membership.roles.some(
+      (role: string) => role.includes('DOMAIN_ADMIN') && !role.includes('CHIEF')
+    )
+  }
+
   const handleViewMember = (membership: any) => {
     setSelectedMember(membership)
     setViewMemberDialogOpen(true)
@@ -215,10 +241,11 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
   const handleEditMember = (membership: any) => {
     setSelectedMember(membership)
+    const roleDisplay = formatRoles(membership.roles)
     setEditFormData({
       membershipPosition: membership.membershipPosition || '',
       membershipUnit: membership.membershipUnit || '',
-      role: formatRoles(membership.roles).toUpperCase().replace(' ', '_'),
+      role: roleDisplay ? roleDisplay.toUpperCase().replace(' ', '_') : 'USER',
     })
     setEditMemberDialogOpen(true)
   }
@@ -229,9 +256,10 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     setEditLoading(true)
     try {
       // Update member role if changed
-      const currentRole = formatRoles(selectedMember.roles)
-        .toUpperCase()
-        .replace(' ', '_')
+      const roleDisplay = formatRoles(selectedMember.roles)
+      const currentRole = roleDisplay
+        ? roleDisplay.toUpperCase().replace(' ', '_')
+        : 'USER'
       if (editFormData.role !== currentRole) {
         // Always include DOMAIN_USER plus the selected role
         const roles = ['DOMAIN_USER']
@@ -434,18 +462,48 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     }
   }
 
-  // Format role name for display
-  const formatRole = (role: string) => {
+  // Format role name for display (shows only highest role)
+  const formatRole = (role: string | string[]) => {
     if (!role) return 'User'
-    // Remove DOMAIN_ prefix and replace underscores with spaces
-    return role.replace(/^DOMAIN_/, '').replace(/_/g, ' ')
+
+    // Handle array or comma-separated string
+    const rolesArray = Array.isArray(role)
+      ? role
+      : role.split(',').map((r) => r.trim())
+
+    // Use formatRoles to get the highest role
+    return formatRoles(rolesArray)
   }
 
-  // Filter members to exclude the current user (chief admin)
+  // Filter members to exclude the current user and apply role-based filtering
   const allMembers =
-    membersData?.data.content.filter(
-      (membership) => membership.accountId !== user?.accountId
-    ) || []
+    membersData?.data.content.filter((membership) => {
+      try {
+        // Exclude current user
+        if (membership.accountId === user?.accountId) return false
+
+        // If user is domain_admin (not chief), exclude chief admin and security roles
+        if (isDomainAdmin && !isDomainChiefAdmin) {
+          const memberRoles = Array.isArray(membership.roles)
+            ? membership.roles
+            : []
+
+          const hasChiefAdminRole = memberRoles.some((role) =>
+            String(role).includes('CHIEF_ADMIN')
+          )
+          const hasSecurityRole = memberRoles.some((role) =>
+            String(role).includes('SECURITY')
+          )
+
+          if (hasChiefAdminRole || hasSecurityRole) return false
+        }
+
+        return true
+      } catch (error) {
+        console.error('Error filtering member:', membership, error)
+        return false
+      }
+    }) || []
 
   // Sort members
   const filteredMembers = [...allMembers].sort((a, b) => {
@@ -687,30 +745,33 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                       sx={{ fontWeight: 600 }}
                     >
                       {domain.name}
-                      <IconButton
-                        size="small"
-                        onClick={() => {
-                          setEditDomainFormData({
-                            name: domain.name,
-                            address: domain.address,
-                            city: domain.city || '',
-                            state: domain.state || '',
-                            country: domain.country || '',
-                            contactEmail: domain.contactEmail,
-                            contactPhone: domain.phone || '',
-                            info: domain.info || '',
-                          })
-                          setDomainLogoFile(null)
-                          if (logoPreviewUrl) {
-                            URL.revokeObjectURL(logoPreviewUrl)
-                            setLogoPreviewUrl(null)
-                          }
-                          setEditDomainDialogOpen(true)
-                        }}
-                        sx={{ ml: 1 }}
-                      >
-                        <Edit fontSize="small" />
-                      </IconButton>
+                      {/* Only domain chief admin can edit domain details */}
+                      {isDomainChiefAdmin && (
+                        <IconButton
+                          size="small"
+                          onClick={() => {
+                            setEditDomainFormData({
+                              name: domain.name,
+                              address: domain.address,
+                              city: domain.city || '',
+                              state: domain.state || '',
+                              country: domain.country || '',
+                              contactEmail: domain.contactEmail,
+                              contactPhone: domain.phone || '',
+                              info: domain.info || '',
+                            })
+                            setDomainLogoFile(null)
+                            if (logoPreviewUrl) {
+                              URL.revokeObjectURL(logoPreviewUrl)
+                              setLogoPreviewUrl(null)
+                            }
+                            setEditDomainDialogOpen(true)
+                          }}
+                          sx={{ ml: 1 }}
+                        >
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      )}
                     </Typography>
                     <Box
                       sx={{
@@ -903,6 +964,11 @@ export const DomainChiefAdminDashboard: React.FC = () => {
             {membersError && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 Failed to load members. Please try again.
+                {membersError instanceof Error && (
+                  <Typography variant="caption" display="block" sx={{ mt: 1 }}>
+                    Error: {membersError.message}
+                  </Typography>
+                )}
               </Alert>
             )}
 
@@ -1061,48 +1127,79 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                               justifyContent: 'flex-end',
                             }}
                           >
-                            <Tooltip
-                              title={
-                                membership.status === MembershipStatus.ACTIVE
-                                  ? 'Suspend Member'
-                                  : 'Activate Member'
-                              }
-                            >
-                              <IconButton
-                                size="small"
-                                onClick={() => handleToggleStatus(membership)}
-                                color={
-                                  membership.status === MembershipStatus.ACTIVE
-                                    ? 'success'
-                                    : 'warning'
-                                }
-                              >
-                                {membership.status ===
-                                MembershipStatus.ACTIVE ? (
-                                  <ToggleOn />
-                                ) : (
-                                  <ToggleOff />
-                                )}
-                              </IconButton>
-                            </Tooltip>
-                            <Tooltip title="Edit Member">
-                              <IconButton
-                                size="small"
-                                onClick={() => handleEditMember(membership)}
-                                color="primary"
-                              >
-                                <Edit />
-                              </IconButton>
-                            </Tooltip>
-                            <Tooltip title="View Details">
-                              <IconButton
-                                size="small"
-                                onClick={() => handleViewMember(membership)}
-                                color="info"
-                              >
-                                <Visibility />
-                              </IconButton>
-                            </Tooltip>
+                            {/* Domain admin cannot manage other domain admins */}
+                            {(() => {
+                              const canManage =
+                                isDomainChiefAdmin || !isMemberAdmin(membership)
+                              return (
+                                <>
+                                  <Tooltip
+                                    title={
+                                      !canManage
+                                        ? 'Cannot manage other admins'
+                                        : membership.status ===
+                                          MembershipStatus.ACTIVE
+                                        ? 'Suspend Member'
+                                        : 'Activate Member'
+                                    }
+                                  >
+                                    <span>
+                                      <IconButton
+                                        size="small"
+                                        onClick={() =>
+                                          handleToggleStatus(membership)
+                                        }
+                                        color={
+                                          membership.status ===
+                                          MembershipStatus.ACTIVE
+                                            ? 'success'
+                                            : 'warning'
+                                        }
+                                        disabled={!canManage}
+                                      >
+                                        {membership.status ===
+                                        MembershipStatus.ACTIVE ? (
+                                          <ToggleOn />
+                                        ) : (
+                                          <ToggleOff />
+                                        )}
+                                      </IconButton>
+                                    </span>
+                                  </Tooltip>
+                                  <Tooltip
+                                    title={
+                                      !canManage
+                                        ? 'Cannot edit other admins'
+                                        : 'Edit Member'
+                                    }
+                                  >
+                                    <span>
+                                      <IconButton
+                                        size="small"
+                                        onClick={() =>
+                                          handleEditMember(membership)
+                                        }
+                                        color="primary"
+                                        disabled={!canManage}
+                                      >
+                                        <Edit />
+                                      </IconButton>
+                                    </span>
+                                  </Tooltip>
+                                  <Tooltip title="View Details">
+                                    <IconButton
+                                      size="small"
+                                      onClick={() =>
+                                        handleViewMember(membership)
+                                      }
+                                      color="info"
+                                    >
+                                      <Visibility />
+                                    </IconButton>
+                                  </Tooltip>
+                                </>
+                              )
+                            })()}
                           </Box>
                         </TableCell>
                       </TableRow>
@@ -1201,13 +1298,19 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                 onChange={(e) => handleInputChange('role', e.target.value)}
               >
                 <MenuItem value="DOMAIN_USER">Domain User</MenuItem>
-                <MenuItem value="DOMAIN_ADMIN">Domain Admin</MenuItem>
-                <MenuItem value="DOMAIN_SECURITY_CONTROL">
-                  Domain Security
-                </MenuItem>
+                {isDomainChiefAdmin && (
+                  <MenuItem value="DOMAIN_ADMIN">Domain Admin</MenuItem>
+                )}
+                {isDomainChiefAdmin && (
+                  <MenuItem value="DOMAIN_SECURITY_CONTROL">
+                    Domain Security
+                  </MenuItem>
+                )}
               </Select>
               <FormHelperText>
-                Select the role for this member in the domain
+                {isDomainChiefAdmin
+                  ? 'Select the role for this member in the domain'
+                  : 'Domain admins can only add domain users'}
               </FormHelperText>
             </FormControl>
 
@@ -1255,92 +1358,239 @@ export const DomainChiefAdminDashboard: React.FC = () => {
         <Dialog
           open={viewMemberDialogOpen}
           onClose={() => setViewMemberDialogOpen(false)}
-          maxWidth="sm"
+          maxWidth="md"
           fullWidth
+          PaperProps={{ sx: { borderRadius: 3 } }}
         >
-          <DialogTitle>Member Details</DialogTitle>
-          <DialogContent>
+          <DialogTitle>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <Avatar
+                sx={{
+                  width: 56,
+                  height: 56,
+                  bgcolor: 'primary.main',
+                  fontSize: '1.5rem',
+                  fontWeight: 600,
+                }}
+              >
+                {selectedMember?.accountFullName?.charAt(0) || '?'}
+              </Avatar>
+              <Box sx={{ flex: 1 }}>
+                <Typography variant="h5" fontWeight={600}>
+                  {selectedMember?.accountFullName}
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                  <Chip
+                    label={formatRoles(selectedMember?.roles || [])}
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                  />
+                  <Chip
+                    label={selectedMember?.status}
+                    size="small"
+                    color={getStatusBadgeColor(
+                      selectedMember?.status || MembershipStatus.ACTIVE
+                    )}
+                  />
+                </Box>
+              </Box>
+            </Box>
+          </DialogTitle>
+          <DialogContent dividers>
             {selectedMember && (
-              <Box sx={{ pt: 2 }}>
-                <Grid container spacing={2}>
-                  <Grid item xs={12}>
-                    <Typography variant="body2" color="text.secondary">
-                      Full Name
-                    </Typography>
-                    <Typography variant="body1" fontWeight="500">
-                      {selectedMember.accountFullName}
-                    </Typography>
-                  </Grid>
-                  <Grid item xs={12}>
-                    <Typography variant="body2" color="text.secondary">
-                      Email
-                    </Typography>
-                    <Typography variant="body1">
-                      {selectedMember.accountEmail}
-                    </Typography>
-                  </Grid>
-                  <Grid item xs={6}>
-                    <Typography variant="body2" color="text.secondary">
-                      Role
-                    </Typography>
-                    <Typography variant="body1">
-                      {formatRoles(selectedMember.roles)}
-                    </Typography>
-                  </Grid>
-                  <Grid item xs={6}>
-                    <Typography variant="body2" color="text.secondary">
-                      Status
-                    </Typography>
-                    <Chip
-                      label={selectedMember.status}
-                      color={getStatusBadgeColor(selectedMember.status)}
-                      size="small"
-                    />
-                  </Grid>
-                  {selectedMember.membershipPosition && (
-                    <Grid item xs={6}>
-                      <Typography variant="body2" color="text.secondary">
-                        Position
+              <>
+                {/* Contact Information & Position - Two Columns */}
+                <Grid container spacing={3} sx={{ mb: 3 }}>
+                  {/* Column 1: Contact Information */}
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Paper sx={{ p: 2.5, height: '100%', bgcolor: 'grey.50' }}>
+                      <Typography
+                        variant="subtitle1"
+                        fontWeight={600}
+                        sx={{ mb: 2, display: 'flex', alignItems: 'center' }}
+                      >
+                        <Email sx={{ mr: 1, fontSize: 20 }} />
+                        Contact Information
                       </Typography>
-                      <Typography variant="body1">
-                        {selectedMember.membershipPosition}
-                      </Typography>
-                    </Grid>
-                  )}
-                  {selectedMember.membershipUnit && (
-                    <Grid item xs={6}>
-                      <Typography variant="body2" color="text.secondary">
-                        Unit/Department
-                      </Typography>
-                      <Typography variant="body1">
-                        {selectedMember.membershipUnit}
-                      </Typography>
-                    </Grid>
-                  )}
-                  <Grid item xs={6}>
-                    <Typography variant="body2" color="text.secondary">
-                      Added By
-                    </Typography>
-                    <Typography variant="body1">
-                      {selectedMember.addedByName || 'System'}
-                    </Typography>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 2,
+                        }}
+                      >
+                        <Box>
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mb: 0.5 }}
+                          >
+                            Email Address
+                          </Typography>
+                          <Typography variant="body1" fontWeight={500}>
+                            {selectedMember.accountEmail}
+                          </Typography>
+                        </Box>
+                        {selectedMember.accountPhone && (
+                          <Box>
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              sx={{ mb: 0.5 }}
+                            >
+                              Phone Number
+                            </Typography>
+                            <Typography variant="body1" fontWeight={500}>
+                              {selectedMember.accountPhone}
+                            </Typography>
+                          </Box>
+                        )}
+                      </Box>
+                    </Paper>
                   </Grid>
-                  <Grid item xs={6}>
-                    <Typography variant="body2" color="text.secondary">
-                      Date Added
-                    </Typography>
-                    <Typography variant="body1">
-                      {selectedMember.createdAt
-                        ? formatDate(selectedMember.createdAt)
-                        : 'N/A'}
-                    </Typography>
+
+                  {/* Column 2: Position & Department */}
+                  <Grid size={{ xs: 12, md: 6 }}>
+                    <Paper sx={{ p: 2.5, height: '100%', bgcolor: 'grey.50' }}>
+                      <Typography
+                        variant="subtitle1"
+                        fontWeight={600}
+                        sx={{ mb: 2, display: 'flex', alignItems: 'center' }}
+                      >
+                        <Business sx={{ mr: 1, fontSize: 20 }} />
+                        Position Details
+                      </Typography>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 2,
+                        }}
+                      >
+                        <Box>
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mb: 0.5 }}
+                          >
+                            Position
+                          </Typography>
+                          <Typography variant="body1" fontWeight={500}>
+                            {selectedMember.membershipPosition ||
+                              'Not specified'}
+                          </Typography>
+                        </Box>
+                        <Box>
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mb: 0.5 }}
+                          >
+                            Unit/Department
+                          </Typography>
+                          <Typography variant="body1" fontWeight={500}>
+                            {selectedMember.membershipUnit || 'Not specified'}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </Paper>
                   </Grid>
                 </Grid>
-              </Box>
+
+                {/* Membership Information */}
+                <Paper sx={{ p: 2.5, bgcolor: 'primary.50', borderRadius: 2 }}>
+                  <Typography
+                    variant="subtitle1"
+                    fontWeight={600}
+                    sx={{ mb: 2, display: 'flex', alignItems: 'center' }}
+                  >
+                    <Info sx={{ mr: 1, fontSize: 20 }} />
+                    Membership Information
+                  </Typography>
+                  <Grid container spacing={2}>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Box>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mb: 0.5 }}
+                        >
+                          Added By
+                        </Typography>
+                        <Typography variant="body1" fontWeight={500}>
+                          {selectedMember.addedByName || 'System'}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Box>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mb: 0.5 }}
+                        >
+                          Date Added
+                        </Typography>
+                        <Typography variant="body1" fontWeight={500}>
+                          {selectedMember.createdAt
+                            ? formatDate(selectedMember.createdAt)
+                            : 'N/A'}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                    {selectedMember.updatedAt && (
+                      <Grid size={{ xs: 12, sm: 6 }}>
+                        <Box>
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mb: 0.5 }}
+                          >
+                            Last Updated
+                          </Typography>
+                          <Typography variant="body1" fontWeight={500}>
+                            {formatDate(selectedMember.updatedAt)}
+                          </Typography>
+                        </Box>
+                      </Grid>
+                    )}
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Box>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mb: 0.5 }}
+                        >
+                          Membership ID
+                        </Typography>
+                        <Typography variant="body1" fontWeight={500}>
+                          #{selectedMember.id}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                  </Grid>
+                </Paper>
+              </>
             )}
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setViewMemberDialogOpen(false)}>
+          <DialogActions sx={{ p: 2.5, gap: 1 }}>
+            <Button
+              onClick={() => {
+                setViewMemberDialogOpen(false)
+                if (selectedMember) {
+                  handleEditMember(selectedMember)
+                }
+              }}
+              variant="outlined"
+              startIcon={<Edit />}
+            >
+              Edit Member
+            </Button>
+            <Button
+              onClick={() => setViewMemberDialogOpen(false)}
+              variant="contained"
+            >
               Close
             </Button>
           </DialogActions>
@@ -1594,7 +1844,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                             {domain.domainName}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {domain.roles}
+                            {formatRole(domain.roles)}
                           </Typography>
                         </Box>
                       </Box>

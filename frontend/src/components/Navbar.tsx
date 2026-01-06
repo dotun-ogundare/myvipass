@@ -30,15 +30,44 @@ export const Navbar: React.FC = () => {
     }
 
     const roles = activeDomain?.roles
-    if (roles && roles.trim() !== '') {
-      const roleList = roles.split(',').map((r) => r.trim())
-      const primaryRole = roleList[0]
-
-      // Remove DOMAIN_ prefix and replace underscores with spaces
-      return primaryRole.replace(/^DOMAIN_/, '').replace(/_/g, ' ')
+    if (!roles || roles.trim() === '') {
+      return 'User'
     }
 
-    return 'USER'
+    // Convert roles to array
+    const roleList = roles.split(',').map((r) => r.trim())
+
+    // Role hierarchy
+    const roleHierarchy: Record<string, number> = {
+      DOMAIN_CHIEF_ADMIN: 4,
+      CHIEF_ADMIN: 4,
+      DOMAIN_ADMIN: 3,
+      ADMIN: 3,
+      DOMAIN_SECURITY_CONTROL: 2,
+      SECURITY_CONTROL: 2,
+      DOMAIN_USER: 1,
+      USER: 1,
+    }
+
+    // Find the highest role
+    let highestRole = roleList[0]
+    let highestPriority = 0
+
+    roleList.forEach((role) => {
+      const cleaned = role.replace('ROLE_', '').replace('DOMAIN_', '')
+      const priority = roleHierarchy[cleaned] || 0
+      if (priority > highestPriority) {
+        highestPriority = priority
+        highestRole = role
+      }
+    })
+
+    // Format the highest role for display
+    const cleaned = highestRole.replace('ROLE_', '').replace('DOMAIN_', '')
+    return cleaned
+      .split('_')
+      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+      .join(' ')
   }
 
   return (

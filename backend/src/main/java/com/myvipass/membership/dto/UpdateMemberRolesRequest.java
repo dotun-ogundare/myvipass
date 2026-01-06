@@ -21,9 +21,8 @@ import java.util.Set;
 public class UpdateMemberRolesRequest {
 
     /**
-     * Membership ID
+     * Membership ID (set from path parameter, not required in request body)
      */
-    @NotNull(message = "Membership ID is required")
     private Long membershipId;
 
     /**

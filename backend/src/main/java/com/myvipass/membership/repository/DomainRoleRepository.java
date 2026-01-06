@@ -3,6 +3,7 @@ package com.myvipass.membership.repository;
 import com.myvipass.common.enums.Role;
 import com.myvipass.membership.entity.DomainRole;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -76,7 +77,9 @@ public interface DomainRoleRepository extends JpaRepository<DomainRole, Long> {
      * 
      * @param membershipId Membership ID
      */
-    void deleteByMembershipId(Long membershipId);
+    @Modifying
+    @Query("DELETE FROM DomainRole r WHERE r.membership.id = :membershipId")
+    void deleteByMembershipId(@Param("membershipId") Long membershipId);
 
     /**
      * Counts members with specific role in a domain.

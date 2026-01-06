@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -195,22 +196,44 @@ public class MembershipService {
         // Validate roles
         validateRoles(request.getRoles());
 
-        // Delete existing roles
-        roleRepository.deleteAll(membership.getRoles());
-
-        // Create new roles
-        Set<DomainRole> newRoles = request.getRoles().stream()
-                .map(role -> DomainRole.builder()
-                        .membership(membership)
-                        .role(role)
-                        .build())
+        // Get current roles
+        Set<Role> currentRoles = membership.getRoles().stream()
+                .map(DomainRole::getRole)
                 .collect(Collectors.toSet());
 
-        roleRepository.saveAll(newRoles);
-        membership.setRoles(newRoles);
+        // Find roles to add (in new set but not in current)
+        Set<Role> rolesToAdd = request.getRoles().stream()
+                .filter(role -> !currentRoles.contains(role))
+                .collect(Collectors.toSet());
 
-        log.info("Member roles updated successfully: membershipId={}, roles={}", 
-                request.getMembershipId(), request.getRoles());
+        // Find roles to remove (in current but not in new set)
+        Set<Role> rolesToRemove = currentRoles.stream()
+                .filter(role -> !request.getRoles().contains(role))
+                .collect(Collectors.toSet());
+
+        // Remove roles that are no longer needed
+        if (!rolesToRemove.isEmpty()) {
+            List<DomainRole> rolesToDelete = membership.getRoles().stream()
+                    .filter(domainRole -> rolesToRemove.contains(domainRole.getRole()))
+                    .collect(Collectors.toList());
+            roleRepository.deleteAll(rolesToDelete);
+            membership.getRoles().removeAll(rolesToDelete);
+        }
+
+        // Add new roles
+        if (!rolesToAdd.isEmpty()) {
+            Set<DomainRole> newRoles = rolesToAdd.stream()
+                    .map(role -> DomainRole.builder()
+                            .membership(membership)
+                            .role(role)
+                            .build())
+                    .collect(Collectors.toSet());
+            roleRepository.saveAll(newRoles);
+            membership.getRoles().addAll(newRoles);
+        }
+
+        log.info("Member roles updated successfully: membershipId={}, added={}, removed={}", 
+                request.getMembershipId(), rolesToAdd, rolesToRemove);
 
         // Send email notification about role change
         try {
