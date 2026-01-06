@@ -30,6 +30,9 @@ import {
   CardContent,
   Grid,
   Snackbar,
+  Menu,
+  ListItemIcon,
+  ListItemText,
 } from '@mui/material'
 import {
   Add,
@@ -50,6 +53,9 @@ import {
   GroupOutlined,
   BadgeOutlined,
   ScheduleOutlined,
+  ArrowDropDown,
+  HomeWork,
+  EventNote,
 } from '@mui/icons-material'
 import { useDomains } from '../hooks/useDomains'
 import { Layout } from '../components/Layout'
@@ -62,6 +68,8 @@ import { useAuth } from '../contexts/AuthContext'
 export function DomainsPage() {
   const { activeDomain, isSuperAdmin } = useAuth()
   const [onboardDialogOpen, setOnboardDialogOpen] = useState(false)
+  const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null)
+  const [selectedDomainType, setSelectedDomainType] = useState<string>('')
 
   // Edit dialog state
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -157,7 +165,14 @@ export function DomainsPage() {
       contactPhone: domain.phone || '',
       chiefAdminEmail: domain.chiefAdminEmail || '',
     })
-    setLogoPreview(domain.logoUrl || '')
+    // Set logo preview with full URL if logo exists
+    if (domain.logoUrl) {
+      const apiBaseUrl =
+        import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
+      setLogoPreview(`${apiBaseUrl}/uploads${domain.logoUrl}`)
+    } else {
+      setLogoPreview('')
+    }
     setEditDialogOpen(true)
   }
 
@@ -314,7 +329,8 @@ export function DomainsPage() {
               variant="contained"
               size="large"
               startIcon={<AddBusiness />}
-              onClick={() => setOnboardDialogOpen(true)}
+              endIcon={<ArrowDropDown />}
+              onMouseEnter={(e) => setMenuAnchorEl(e.currentTarget)}
               sx={{
                 textTransform: 'none',
                 px: 3,
@@ -329,6 +345,59 @@ export function DomainsPage() {
             >
               Onboard Client
             </Button>
+            <Menu
+              anchorEl={menuAnchorEl}
+              open={Boolean(menuAnchorEl)}
+              onClose={() => setMenuAnchorEl(null)}
+              MenuListProps={{
+                onMouseLeave: () => setMenuAnchorEl(null),
+              }}
+              anchorOrigin={{
+                vertical: 'bottom',
+                horizontal: 'left',
+              }}
+              transformOrigin={{
+                vertical: 'top',
+                horizontal: 'left',
+              }}
+            >
+              <MenuItem
+                onClick={() => {
+                  setSelectedDomainType('ESTATE')
+                  setOnboardDialogOpen(true)
+                  setMenuAnchorEl(null)
+                }}
+              >
+                <ListItemIcon>
+                  <HomeWork fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Estate</ListItemText>
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setSelectedDomainType('ORGANIZATION')
+                  setOnboardDialogOpen(true)
+                  setMenuAnchorEl(null)
+                }}
+              >
+                <ListItemIcon>
+                  <Business fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Organization</ListItemText>
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setSelectedDomainType('EVENT')
+                  setOnboardDialogOpen(true)
+                  setMenuAnchorEl(null)
+                }}
+              >
+                <ListItemIcon>
+                  <EventNote fontSize="small" />
+                </ListItemIcon>
+                <ListItemText>Event</ListItemText>
+              </MenuItem>
+            </Menu>
           </Box>
 
           {/* Stats Cards */}
@@ -473,7 +542,8 @@ export function DomainsPage() {
                 <Button
                   variant="contained"
                   startIcon={<Add />}
-                  onClick={() => setOnboardDialogOpen(true)}
+                  endIcon={<ArrowDropDown />}
+                  onMouseEnter={(e) => setMenuAnchorEl(e.currentTarget)}
                   sx={{
                     textTransform: 'none',
                     py: 1.5,
@@ -580,7 +650,10 @@ export function DomainsPage() {
                           >
                             {domain.logoUrl ? (
                               <Avatar
-                                src={domain.logoUrl}
+                                src={`${
+                                  import.meta.env.VITE_API_BASE_URL ||
+                                  'http://localhost:8080/api/v1'
+                                }/uploads${domain.logoUrl}`}
                                 sx={{ width: 40, height: 40 }}
                               >
                                 {domain.name?.charAt(0) || '?'}
@@ -698,8 +771,12 @@ export function DomainsPage() {
 
       <OnboardDomainDialog
         open={onboardDialogOpen}
-        onClose={() => setOnboardDialogOpen(false)}
+        onClose={() => {
+          setOnboardDialogOpen(false)
+          setSelectedDomainType('')
+        }}
         onSuccess={handleOnboardSuccess}
+        initialType={selectedDomainType}
       />
 
       {/* Edit Domain Dialog */}
@@ -803,25 +880,90 @@ export function DomainsPage() {
               <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
                 Domain Logo
               </Typography>
+
+              {/* Current Logo */}
+              {selectedDomain?.logoUrl && !logoFile && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    Current Logo:
+                  </Typography>
+                  <Box
+                    sx={{
+                      mt: 1,
+                      p: 2,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      borderRadius: 1,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: 'background.paper',
+                    }}
+                  >
+                    <img
+                      src={logoPreview}
+                      alt="Current domain logo"
+                      style={{
+                        maxWidth: '200px',
+                        maxHeight: '100px',
+                        objectFit: 'contain',
+                      }}
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement
+                        target.style.display = 'none'
+                      }}
+                    />
+                  </Box>
+                </Box>
+              )}
+
+              {/* New Logo Preview */}
+              {logoFile && logoPreview && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="caption" color="primary">
+                    New Logo Preview:
+                  </Typography>
+                  <Box
+                    sx={{
+                      mt: 1,
+                      p: 2,
+                      border: '2px solid',
+                      borderColor: 'primary.main',
+                      borderRadius: 1,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: 'background.paper',
+                    }}
+                  >
+                    <img
+                      src={logoPreview}
+                      alt="New logo preview"
+                      style={{
+                        maxWidth: '200px',
+                        maxHeight: '100px',
+                        objectFit: 'contain',
+                      }}
+                    />
+                  </Box>
+                </Box>
+              )}
+
               <input
                 type="file"
                 accept="image/*"
                 onChange={handleLogoChange}
                 style={{ marginBottom: '10px' }}
               />
-              {logoPreview && (
-                <Box sx={{ mt: 2 }}>
-                  <img
-                    src={logoPreview}
-                    alt="Logo Preview"
-                    style={{
-                      maxWidth: '200px',
-                      maxHeight: '200px',
-                      borderRadius: '8px',
-                      border: '1px solid #ddd',
-                    }}
-                  />
-                </Box>
+              {logoFile && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  sx={{ mt: 1 }}
+                >
+                  Selected: {logoFile.name}
+                </Typography>
               )}
             </Box>
           </Box>
@@ -904,7 +1046,13 @@ export function DomainsPage() {
         <DialogTitle>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             {viewDomain?.logoUrl ? (
-              <Avatar src={viewDomain.logoUrl} sx={{ width: 50, height: 50 }}>
+              <Avatar
+                src={`${
+                  import.meta.env.VITE_API_BASE_URL ||
+                  'http://localhost:8080/api/v1'
+                }/uploads${viewDomain.logoUrl}`}
+                sx={{ width: 50, height: 50 }}
+              >
                 {viewDomain?.name?.charAt(0) || '?'}
               </Avatar>
             ) : (

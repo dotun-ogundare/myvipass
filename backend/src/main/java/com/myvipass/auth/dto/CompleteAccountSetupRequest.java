@@ -23,4 +23,7 @@ public class CompleteAccountSetupRequest {
     private String password;
 
     private String phone;
+    
+    // Optional domain data that chief admin can update during setup
+    private DomainUpdateData domainData;
 }

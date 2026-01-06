@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogTitle,
@@ -233,12 +233,14 @@ interface OnboardDomainDialogProps {
   open: boolean
   onClose: () => void
   onSuccess: () => void
+  initialType?: string
 }
 
 export default function OnboardDomainDialog({
   open,
   onClose,
   onSuccess,
+  initialType = '',
 }: OnboardDomainDialogProps) {
   const [formData, setFormData] = useState<DomainOnboardingRequest>({
     domainName: '',
@@ -248,7 +250,7 @@ export default function OnboardDomainDialog({
     state: '',
     country: 'Nigeria',
     info: '',
-    type: '',
+    type: initialType,
     contactPhone: '',
     sector: '',
   })
@@ -256,6 +258,29 @@ export default function OnboardDomainDialog({
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [logoFile, setLogoFile] = useState<File | null>(null)
+
+  // Get dynamic labels based on domain type
+  const getDomainTypeLabel = () => {
+    switch (formData.type) {
+      case 'ESTATE':
+        return 'Estate'
+      case 'ORGANIZATION':
+        return 'Organization'
+      case 'EVENT':
+        return 'Event'
+      default:
+        return 'Domain'
+    }
+  }
+
+  const typeLabel = getDomainTypeLabel()
+
+  // Update formData when initialType changes (when dialog opens with a pre-selected type)
+  useEffect(() => {
+    if (open && initialType) {
+      setFormData((prev) => ({ ...prev, type: initialType }))
+    }
+  }, [open, initialType])
 
   const handleChange =
     (field: keyof DomainOnboardingRequest) =>
@@ -284,12 +309,16 @@ export default function OnboardDomainDialog({
 
   const handleSubmit = async () => {
     // Validation
+    if (!formData.type) {
+      setError('Please select a domain type')
+      return
+    }
     if (!formData.domainName.trim()) {
-      setError('Domain name is required')
+      setError(`${getDomainTypeLabel()} name is required`)
       return
     }
     if (!formData.adminEmail.trim()) {
-      setError('Admin email is required')
+      setError('Chief Admin email is required')
       return
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.adminEmail)) {
@@ -302,7 +331,15 @@ export default function OnboardDomainDialog({
 
     try {
       const response = await domainService.onboardDomain(formData, logoFile)
-      setSuccess(`Domain "${response.data.domainName}" onboarded successfully!`)
+      const label =
+        formData.type === 'ESTATE'
+          ? 'Estate'
+          : formData.type === 'ORGANIZATION'
+          ? 'Organization'
+          : 'Event'
+      setSuccess(
+        `${label} "${response.data.domainName}" onboarded successfully!`
+      )
 
       // Reset form after 2 seconds and close
       setTimeout(() => {
@@ -373,7 +410,11 @@ export default function OnboardDomainDialog({
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <BusinessOutlined color="primary" />
-          <Typography variant="h6">Onboard New Domain</Typography>
+          <Typography variant="h6">
+            {formData.type
+              ? `Onboard New ${getDomainTypeLabel()}`
+              : 'Onboard New Client'}
+          </Typography>
         </Box>
         <IconButton onClick={handleClose} disabled={loading} size="small">
           <CloseOutlined />
@@ -393,207 +434,216 @@ export default function OnboardDomainDialog({
         )}
 
         <Stack spacing={2.5}>
-          <TextField
-            required
-            fullWidth
-            label="Domain Name"
-            value={formData.domainName}
-            onChange={handleChange('domainName')}
-            disabled={loading}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <BusinessOutlined color="action" />
-                </InputAdornment>
-              ),
-            }}
-            helperText="Enter the full name of the organization/domain"
-          />
-
-          <Stack direction="row" spacing={2}>
-            <TextField
-              required
-              fullWidth
-              label="Admin Email"
-              type="email"
-              value={formData.adminEmail}
-              onChange={handleChange('adminEmail')}
-              disabled={loading}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <EmailOutlined color="action" />
-                  </InputAdornment>
-                ),
-              }}
-              helperText="Admin will receive login credentials"
-            />
-
-            <TextField
-              fullWidth
-              label="Contact Phone"
-              value={formData.contactPhone}
-              onChange={handleChange('contactPhone')}
-              disabled={loading}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <PhoneOutlined color="action" />
-                  </InputAdornment>
-                ),
-              }}
-              helperText="Primary contact number"
-            />
-          </Stack>
-
-          <TextField
-            fullWidth
-            label="Domain Address"
-            value={formData.address}
-            onChange={handleChange('address')}
-            disabled={loading}
-            multiline
-            rows={2}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <LocationOnOutlined color="action" />
-                </InputAdornment>
-              ),
-            }}
-            helperText="Physical location of the domain"
-          />
-
-          <Stack direction="row" spacing={2}>
-            <TextField
-              fullWidth
-              label="City"
-              value={formData.city}
-              onChange={handleChange('city')}
-              disabled={loading}
-              helperText="City or town"
-            />
-
-            <TextField
-              fullWidth
-              label="State/Province"
-              value={formData.state}
-              onChange={handleChange('state')}
-              disabled={loading}
-              helperText="State, province, or region"
-            />
-
-            <FormControl fullWidth disabled={loading}>
-              <InputLabel>Country</InputLabel>
-              <Select
-                value={formData.country}
-                onChange={(e) =>
-                  setFormData({ ...formData, country: e.target.value })
-                }
-                label="Country"
-              >
-                <MenuItem value="">
-                  <em>Select a country</em>
-                </MenuItem>
-                {COUNTRIES.map((country) => (
-                  <MenuItem key={country} value={country}>
-                    {country}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
-
-          <Stack direction="row" spacing={2}>
-            <FormControl fullWidth disabled={loading}>
-              <InputLabel>Type</InputLabel>
+          {/* Domain Type Selection - Only show if no initialType provided */}
+          {!initialType && (
+            <FormControl fullWidth required disabled={loading}>
+              <InputLabel>Domain Type</InputLabel>
               <Select
                 value={formData.type}
                 onChange={(e) =>
                   setFormData({ ...formData, type: e.target.value })
                 }
-                label="Type"
+                label="Domain Type"
                 startAdornment={
                   <InputAdornment position="start">
                     <CategoryOutlined color="action" />
                   </InputAdornment>
                 }
               >
+                <MenuItem value="">
+                  <em>Select domain type</em>
+                </MenuItem>
                 <MenuItem value="ESTATE">Estate</MenuItem>
                 <MenuItem value="ORGANIZATION">Organization</MenuItem>
                 <MenuItem value="EVENT">Event</MenuItem>
               </Select>
             </FormControl>
+          )}
 
-            <Box sx={{ width: '100%' }}>
-              <Button
+          {/* Only show remaining fields after domain type is selected */}
+          {formData.type && (
+            <>
+              <TextField
+                required
                 fullWidth
-                variant="outlined"
-                component="label"
-                startIcon={<CloudUploadOutlined />}
+                label={`${typeLabel} Name`}
+                value={formData.domainName}
+                onChange={handleChange('domainName')}
                 disabled={loading}
-                sx={{
-                  height: '56px',
-                  textTransform: 'none',
-                  borderStyle: 'dashed',
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <BusinessOutlined color="action" />
+                    </InputAdornment>
+                  ),
                 }}
-              >
-                {logoFile ? logoFile.name : 'Upload Logo'}
-                <input
-                  type="file"
-                  hidden
-                  accept="image/*"
-                  onChange={handleLogoChange}
-                />
-              </Button>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ mt: 0.5, display: 'block' }}
-              >
-                Max 2MB, PNG/JPG preferred
-              </Typography>
-              {logoFile && (
-                <Box
-                  component="img"
-                  src={URL.createObjectURL(logoFile)}
-                  alt="Logo Preview"
-                  sx={{
-                    mt: 2,
-                    width: 100,
-                    height: 100,
-                    objectFit: 'contain',
-                    borderRadius: 1,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    p: 1,
-                  }}
-                />
-              )}
-            </Box>
-          </Stack>
+                helperText={`Enter the full name of the ${typeLabel.toLowerCase()}`}
+              />
 
-          <TextField
-            fullWidth
-            label="Domain Info"
-            value={formData.info}
-            onChange={handleChange('info')}
-            disabled={loading}
-            multiline
-            rows={3}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment
-                  position="start"
-                  sx={{ alignSelf: 'flex-start', mt: 1.5 }}
+              <Stack direction="row" spacing={2}>
+                <TextField
+                  required
+                  fullWidth
+                  label="Chief Admin Email"
+                  type="email"
+                  value={formData.adminEmail}
+                  onChange={handleChange('adminEmail')}
+                  disabled={loading}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <EmailOutlined color="action" />
+                      </InputAdornment>
+                    ),
+                  }}
+                  helperText="Chief Admin will receive login credentials"
+                />
+
+                <TextField
+                  fullWidth
+                  label="Contact Phone"
+                  value={formData.contactPhone}
+                  onChange={handleChange('contactPhone')}
+                  disabled={loading}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <PhoneOutlined color="action" />
+                      </InputAdornment>
+                    ),
+                  }}
+                  helperText="Primary contact number"
+                />
+              </Stack>
+
+              <TextField
+                fullWidth
+                label={`${typeLabel} Address`}
+                value={formData.address}
+                onChange={handleChange('address')}
+                disabled={loading}
+                multiline
+                rows={2}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <LocationOnOutlined color="action" />
+                    </InputAdornment>
+                  ),
+                }}
+                helperText={`Physical location of the ${typeLabel.toLowerCase()}`}
+              />
+
+              <Stack direction="row" spacing={2}>
+                <TextField
+                  fullWidth
+                  label="City"
+                  value={formData.city}
+                  onChange={handleChange('city')}
+                  disabled={loading}
+                  helperText="City or town"
+                />
+
+                <TextField
+                  fullWidth
+                  label="State/Province"
+                  value={formData.state}
+                  onChange={handleChange('state')}
+                  disabled={loading}
+                  helperText="State, province, or region"
+                />
+
+                <FormControl fullWidth disabled={loading}>
+                  <InputLabel>Country</InputLabel>
+                  <Select
+                    value={formData.country}
+                    onChange={(e) =>
+                      setFormData({ ...formData, country: e.target.value })
+                    }
+                    label="Country"
+                  >
+                    <MenuItem value="">
+                      <em>Select a country</em>
+                    </MenuItem>
+                    {COUNTRIES.map((country) => (
+                      <MenuItem key={country} value={country}>
+                        {country}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </Stack>
+
+              <Box sx={{ width: '100%' }}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  component="label"
+                  startIcon={<CloudUploadOutlined />}
+                  disabled={loading}
+                  sx={{
+                    height: '56px',
+                    textTransform: 'none',
+                    borderStyle: 'dashed',
+                  }}
                 >
-                  <InfoOutlined color="action" />
-                </InputAdornment>
-              ),
-            }}
-            placeholder="Brief description, mission statement, or any other relevant information"
-            helperText="Additional details about the domain"
-          />
+                  {logoFile ? logoFile.name : 'Upload Logo'}
+                  <input
+                    type="file"
+                    hidden
+                    accept="image/*"
+                    onChange={handleLogoChange}
+                  />
+                </Button>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ mt: 0.5, display: 'block' }}
+                >
+                  Logo or brand identity of the {typeLabel.toLowerCase()}
+                </Typography>
+                {logoFile && (
+                  <Box
+                    component="img"
+                    src={URL.createObjectURL(logoFile)}
+                    alt="Logo Preview"
+                    sx={{
+                      mt: 2,
+                      width: 100,
+                      height: 100,
+                      objectFit: 'contain',
+                      borderRadius: 1,
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      p: 1,
+                    }}
+                  />
+                )}
+              </Box>
+
+              <TextField
+                fullWidth
+                label={`${typeLabel} Info`}
+                value={formData.info}
+                onChange={handleChange('info')}
+                disabled={loading}
+                multiline
+                rows={3}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment
+                      position="start"
+                      sx={{ alignSelf: 'flex-start', mt: 1.5 }}
+                    >
+                      <InfoOutlined color="action" />
+                    </InputAdornment>
+                  ),
+                }}
+                placeholder="Brief description, mission statement, or any other relevant information"
+                helperText={`Additional details about the ${typeLabel.toLowerCase()}`}
+              />
+            </>
+          )}
         </Stack>
       </DialogContent>
 

@@ -1,7 +1,9 @@
 package com.myvipass.auth.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.myvipass.auth.dto.CompleteAccountSetupRequest;
 import com.myvipass.auth.dto.DomainSelectionRequest;
+import com.myvipass.auth.dto.DomainSetupInfoResponse;
 import com.myvipass.auth.dto.LoginRequest;
 import com.myvipass.auth.dto.LoginResponse;
 import com.myvipass.auth.dto.TokenResponse;
@@ -13,8 +15,10 @@ import com.myvipass.common.security.DomainContextHolder;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Authentication REST controller.
@@ -132,21 +136,56 @@ public class AuthController {
     }
 
     /**
+     * Get domain setup information using setup token.
+     * 
+     * <p>This is a public endpoint that allows a chief admin to view domain
+     * information before completing their account setup. This enables them
+     * to review and update domain details during the setup process.</p>
+     * 
+     * @param token setup token from email
+     * @return domain information
+     */
+    @GetMapping("/setup-info")
+    public ResponseEntity<ApiResponse<DomainSetupInfoResponse>> getSetupInfo(
+            @RequestParam("token") String token) {
+        log.info("Setup info request for token");
+        
+        DomainSetupInfoResponse response = accountSetupService.getSetupInfo(token);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Domain information retrieved successfully.",
+            response
+        ));
+    }
+
+    /**
      * Complete account setup for chief admin after domain onboarding.
      * 
      * <p>This is a public endpoint that allows a chief admin to complete their
      * account setup using the token sent via email. Creates the account,
      * assigns DOMAIN_CHIEF_ADMIN role, and activates the domain.</p>
      * 
-     * @param request account setup details with token
+     * @param requestJson account setup details with token (as JSON string)
+     * @param logo optional domain logo file
      * @return success message
      */
-    @PostMapping("/complete-setup")
+    @PostMapping(value = "/complete-setup", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<Void>> completeAccountSetup(
-            @Valid @RequestBody CompleteAccountSetupRequest request) {
-        log.info("Account setup completion request");
+            @RequestPart("request") String requestJson,
+            @RequestPart(value = "logo", required = false) MultipartFile logo) {
+        log.info("Account setup completion request with multipart data");
         
-        accountSetupService.completeAccountSetup(request);
+        // Parse JSON request
+        ObjectMapper objectMapper = new ObjectMapper();
+        CompleteAccountSetupRequest request;
+        try {
+            request = objectMapper.readValue(requestJson, CompleteAccountSetupRequest.class);
+        } catch (Exception e) {
+            log.error("Failed to parse setup request JSON", e);
+            throw new IllegalArgumentException("Invalid request format");
+        }
+        
+        accountSetupService.completeAccountSetup(request, logo);
         
         return ResponseEntity.ok(ApiResponse.success(
             "Account setup completed successfully. You can now login."

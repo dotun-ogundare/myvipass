@@ -531,16 +531,18 @@ public class DomainService {
             String token = UUID.randomUUID().toString();
             LocalDateTime expiryDate = LocalDateTime.now().plusHours(tokenValidityHours);
 
+            log.info("Creating setup token with role=DOMAIN_CHIEF_ADMIN for: {}", newChiefAdminEmail);
             AccountSetupToken setupToken = AccountSetupToken.builder()
                     .token(token)
                     .email(newChiefAdminEmail)
                     .domainId(domain.getId())
+                    .role("DOMAIN_CHIEF_ADMIN")
                     .expiryDate(expiryDate)
                     .used(false)
                     .build();
 
-            setupTokenRepository.save(setupToken);
-            log.info("Setup token created for new chief admin: {}", newChiefAdminEmail);
+            AccountSetupToken savedToken = setupTokenRepository.save(setupToken);
+            log.info("Setup token saved with ID: {}, role: {}", savedToken.getId(), savedToken.getRole());
 
             // Send setup email
             try {
@@ -548,6 +550,7 @@ public class DomainService {
                 emailService.sendChiefAdminSetupEmail(
                         newChiefAdminEmail,
                         domain.getName(),
+                        domain.getType() != null ? domain.getType().name() : "ORGANIZATION",
                         setupUrl,
                         String.valueOf(tokenValidityHours)
                 );

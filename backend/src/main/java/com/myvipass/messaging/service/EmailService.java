@@ -45,9 +45,12 @@ public class EmailService {
      * Send account setup notification to chief admin.
      */
     @Async
-    public void sendChiefAdminSetupEmail(String email, String domainName, String setupUrl, String validityHours) {
+    public void sendChiefAdminSetupEmail(String email, String domainName, String domainType, String setupUrl, String validityHours) {
         log.info("Sending chief admin setup email to: {} for domain: {}", email, domainName);
 
+        // Convert domain type to customer-facing term
+        String domainTypeName = getDomainTypeName(domainType);
+        
         String htmlContent = String.format("""
             <!DOCTYPE html>
             <html>
@@ -74,12 +77,12 @@ public class EmailService {
                                         <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Welcome to ViPass!</h2>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
-                                            Your organization <strong style="color: #667eea;">%s</strong> has been successfully onboarded to ViPass. 
+                                            Your %s <strong style="color: #667eea;">%s</strong> has been successfully onboarded to ViPass. 
                                             You've been designated as the Chief Administrator.
                                         </p>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 30px 0; font-size: 16px;">
-                                            To complete your account setup and gain access to your domain, please click the button below:
+                                            To complete your account setup and gain access to your %s, please click the button below:
                                         </p>
                                         
                                         <table width="100%%" cellpadding="0" cellspacing="0">
@@ -106,7 +109,7 @@ public class EmailService {
                                             <h3 style="color: #333333; margin: 0 0 15px 0; font-size: 18px;">What's Next?</h3>
                                             <ul style="color: #666666; line-height: 1.8; margin: 0; padding-left: 20px;">
                                                 <li>Complete your account setup with a secure password</li>
-                                                <li>Access your domain dashboard</li>
+                                                <li>Access your %s dashboard</li>
                                                 <li>Invite team members and assign roles</li>
                                                 <li>Configure security settings and access rules</li>
                                                 <li>Start managing visitor appointments</li>
@@ -132,13 +135,28 @@ public class EmailService {
                 </table>
             </body>
             </html>
-            """, domainName, setupUrl, setupUrl, setupUrl, validityHours);
+            """, domainTypeName, domainName, domainTypeName, setupUrl, setupUrl, setupUrl, validityHours, domainTypeName);
 
         sendHtmlEmail(
             email,
             "Complete Your Account Setup - ViPass",
             htmlContent
         );
+    }
+    
+    /**
+     * Convert domain type enum to customer-facing term.
+     */
+    private String getDomainTypeName(String domainType) {
+        if (domainType == null) {
+            return "organization";
+        }
+        return switch (domainType.toUpperCase()) {
+            case "ORGANIZATION" -> "organization";
+            case "ESTATE" -> "estate";
+            case "EVENT" -> "event";
+            default -> "organization";
+        };
     }
 
     /**
@@ -264,9 +282,13 @@ public class EmailService {
      */
     @Async
     public void sendMemberAddedEmail(String email, String firstName, String domainName, 
-                                     String role, String setupUrl, int validityHours) {
+                                     String domainType, String role, String setupUrl, int validityHours) {
         log.info("Sending member added email to: {} for domain: {} with role: {}", email, domainName, role);
 
+        // Convert domain type to customer-facing term
+        String domainTypeName = getDomainTypeName(domainType);
+        String domainTypeNameCapitalized = Character.toUpperCase(domainTypeName.charAt(0)) + domainTypeName.substring(1);
+        
         String htmlContent = String.format("""
             <!DOCTYPE html>
             <html>
@@ -293,14 +315,14 @@ public class EmailService {
                                         <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Welcome, %s!</h2>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
-                                            You've been added as a member of <strong style="color: #667eea;">%s</strong> on ViPass.
+                                            You have been added to a new %s on ViPass: <strong style="color: #667eea;">%s</strong>.
                                         </p>
                                         
                                         <div style="background-color: #e8eaf6; padding: 20px; border-radius: 6px; margin: 20px 0;">
                                             <table width="100%%" cellpadding="0" cellspacing="0">
                                                 <tr>
                                                     <td style="color: #666666; font-size: 14px; padding: 5px 0;">
-                                                        <strong>Domain:</strong>
+                                                        <strong>%s:</strong>
                                                     </td>
                                                     <td style="color: #333333; font-size: 14px; padding: 5px 0; text-align: right;">
                                                         %s
@@ -360,7 +382,7 @@ public class EmailService {
                 </table>
             </body>
             </html>
-            """, domainName, firstName, domainName, domainName, role, setupUrl, setupUrl, setupUrl, validityHours);
+            """, domainName, firstName, domainTypeName, domainName, domainTypeNameCapitalized, domainName, role, setupUrl, setupUrl, setupUrl, validityHours);
 
         sendHtmlEmail(
             email,
@@ -378,16 +400,20 @@ public class EmailService {
      * @param role assigned role
      */
     @Async
-    public void sendExistingMemberDomainNotification(String email, String fullName, String domainName, String role) {
+    public void sendExistingMemberDomainNotification(String email, String fullName, String domainName, String domainType, String role) {
         log.info("Sending domain assignment notification to existing member: {} for domain: {} with role: {}", email, domainName, role);
 
+        // Convert domain type to customer-facing term
+        String domainTypeName = getDomainTypeName(domainType);
+        String domainTypeNameCapitalized = Character.toUpperCase(domainTypeName.charAt(0)) + domainTypeName.substring(1);
+        
         String htmlContent = String.format("""
             <!DOCTYPE html>
             <html>
             <head>
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>New Domain Access - ViPass</title>
+                <title>New %s Access - ViPass</title>
             </head>
             <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
                 <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
@@ -404,14 +430,14 @@ public class EmailService {
                                 <!-- Content -->
                                 <tr>
                                     <td style="padding: 40px 30px;">
-                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">New Domain Access Granted!</h2>
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">New %s Access Granted!</h2>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
                                             Hello <strong>%s</strong>,
                                         </p>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
-                                            You have been added to a new organization on ViPass:
+                                            You have been added to a new %s on ViPass: <strong style="color: #667eea;">%s</strong>.
                                         </p>
                                         
                                         <div style="background-color: #e8eaf6; padding: 20px; border-radius: 6px; margin: 20px 0;">
@@ -482,7 +508,11 @@ public class EmailService {
             </body>
             </html>
             """,
+            domainTypeNameCapitalized,
+            domainTypeNameCapitalized,
             fullName,
+            domainTypeName,
+            domainName,
             domainName,
             role
         );
@@ -490,6 +520,122 @@ public class EmailService {
         sendHtmlEmail(
             email,
             "You've Been Added to " + domainName + " - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
+     * Send role change notification email.
+     */
+    @Async
+    public void sendRoleChangeNotification(String email, String fullName, String domainName, String domainType, String newRole) {
+        log.info("Sending role change notification to: {} for domain: {} with new role: {}", email, domainName, newRole);
+
+        // Convert domain type to customer-facing term
+        String domainTypeName = getDomainTypeName(domainType);
+        String domainTypeNameCapitalized = Character.toUpperCase(domainTypeName.charAt(0)) + domainTypeName.substring(1);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Role Updated - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Access Control</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Your Role Has Been Updated</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Hello <strong>%s</strong>,
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Your role in the %s <strong style="color: #667eea;">%s</strong> has been updated.
+                                        </p>
+                                        
+                                        <div style="background-color: #e8eaf6; padding: 20px; border-radius: 6px; margin: 20px 0;">
+                                            <table width="100%%" cellpadding="0" cellspacing="0">
+                                                <tr>
+                                                    <td style="color: #666666; font-size: 14px; padding: 5px 0;">
+                                                        <strong>%s:</strong>
+                                                    </td>
+                                                    <td style="color: #333333; font-size: 14px; padding: 5px 0; text-align: right;">
+                                                        %s
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="color: #666666; font-size: 14px; padding: 5px 0;">
+                                                        <strong>New Role:</strong>
+                                                    </td>
+                                                    <td style="color: #667eea; font-size: 14px; padding: 5px 0; text-align: right; font-weight: 600;">
+                                                        %s
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            This change was made by your administrator. Your new role may grant you additional permissions or modify your current access level.
+                                        </p>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="http://localhost:5173/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 20px 30px; text-align: center; border-top: 1px solid #e0e0e0;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 12px;">
+                                            If you have any questions about this change, please contact your %s administrator.
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control System.
+                                        </p>
+                                        <p style="color: #999999; margin: 10px 0 0 0; font-size: 12px;">
+                                            © 2026 ViPass. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            domainTypeName,
+            domainName,
+            domainTypeNameCapitalized,
+            domainName,
+            newRole,
+            domainTypeName
+        );
+
+        sendHtmlEmail(
+            email,
+            String.format("Role Updated in %s - ViPass", domainName),
             htmlContent
         );
     }

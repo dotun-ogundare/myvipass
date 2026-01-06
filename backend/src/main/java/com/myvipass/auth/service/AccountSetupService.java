@@ -3,8 +3,11 @@ package com.myvipass.auth.service;
 import com.myvipass.account.entity.Account;
 import com.myvipass.account.repository.AccountRepository;
 import com.myvipass.auth.dto.CompleteAccountSetupRequest;
+import com.myvipass.auth.dto.DomainSetupInfoResponse;
+import com.myvipass.auth.dto.DomainUpdateData;
 import com.myvipass.auth.entity.AccountSetupToken;
 import com.myvipass.auth.repository.AccountSetupTokenRepository;
+import com.myvipass.common.service.FileStorageService;
 import com.myvipass.domain.entity.Domain;
 import com.myvipass.domain.repository.DomainRepository;
 import com.myvipass.membership.entity.DomainMembership;
@@ -19,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Service for handling account setup operations.
@@ -34,12 +38,57 @@ public class AccountSetupService {
     private final DomainMembershipRepository membershipRepository;
     private final DomainRoleRepository domainRoleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final FileStorageService fileStorageService;
+
+    /**
+     * Get domain setup information for chief admin using setup token.
+     * This allows the chief admin to review domain details before completing setup.
+     */
+    @Transactional(readOnly = true)
+    public DomainSetupInfoResponse getSetupInfo(String token) {
+        log.info("Retrieving setup info for token");
+
+        // Validate and retrieve setup token
+        AccountSetupToken setupToken = setupTokenRepository.findByToken(token)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid setup token"));
+
+        if (setupToken.isUsed()) {
+            throw new IllegalArgumentException("Setup token has already been used");
+        }
+
+        if (setupToken.isExpired()) {
+            throw new IllegalArgumentException("Setup token has expired");
+        }
+
+        // Retrieve the domain
+        Domain domain = domainRepository.findById(setupToken.getDomainId())
+                .orElseThrow(() -> new IllegalStateException("Domain not found for setup token"));
+
+        // Build and return domain setup info
+        log.info("Setup token role from DB: {}", setupToken.getRole());
+        DomainSetupInfoResponse response = DomainSetupInfoResponse.builder()
+                .domainId(domain.getId())
+                .domainName(domain.getName())
+                .domainType(domain.getType() != null ? domain.getType().name() : null)
+                .address(domain.getAddress())
+                .city(domain.getCity())
+                .state(domain.getState())
+                .country(domain.getCountry())
+                .info(domain.getInfo())
+                .contactPhone(domain.getPhone())
+                .chiefAdminEmail(setupToken.getEmail())
+                .logoUrl(domain.getLogoUrl())
+                .role(setupToken.getRole())
+                .build();
+        log.info("Returning setup info with role: {}", response.getRole());
+        return response;
+    }
 
     /**
      * Complete account setup for a chief admin using the setup token.
      */
     @Transactional
-    public void completeAccountSetup(CompleteAccountSetupRequest request) {
+    public void completeAccountSetup(CompleteAccountSetupRequest request, MultipartFile logo) {
         log.info("Processing account setup completion");
 
         // Validate and retrieve setup token
@@ -58,6 +107,49 @@ public class AccountSetupService {
         Domain domain = domainRepository.findById(setupToken.getDomainId())
                 .orElseThrow(() -> new IllegalStateException("Domain not found for setup token"));
 
+        // Update domain information if provided
+        if (request.getDomainData() != null) {
+            DomainUpdateData domainData = request.getDomainData();
+            
+            if (domainData.getDomainName() != null && !domainData.getDomainName().isBlank()) {
+                domain.setName(domainData.getDomainName().trim());
+            }
+            if (domainData.getAddress() != null) {
+                domain.setAddress(domainData.getAddress().trim());
+            }
+            if (domainData.getCity() != null) {
+                domain.setCity(domainData.getCity().trim());
+            }
+            if (domainData.getState() != null) {
+                domain.setState(domainData.getState().trim());
+            }
+            if (domainData.getCountry() != null) {
+                domain.setCountry(domainData.getCountry().trim());
+            }
+            if (domainData.getInfo() != null) {
+                domain.setInfo(domainData.getInfo().trim());
+            }
+            if (domainData.getContactPhone() != null) {
+                domain.setPhone(domainData.getContactPhone().trim());
+            }
+            
+            domainRepository.save(domain);
+            log.info("Domain information updated during setup: {}", domain.getName());
+        }
+
+        // Handle logo upload
+        if (logo != null && !logo.isEmpty()) {
+            try {
+                String logoUrl = fileStorageService.storeLogo(logo, domain.getId());
+                domain.setLogoUrl(logoUrl);
+                domainRepository.save(domain);
+                log.info("Logo uploaded for domain: {}", domain.getName());
+            } catch (Exception e) {
+                log.error("Failed to upload logo for domain: {}", domain.getName(), e);
+                throw new IllegalArgumentException("Failed to upload logo: " + e.getMessage());
+            }
+        }
+
         // Get or create account
         Account account = accountRepository.findByEmail(setupToken.getEmail())
                 .orElseGet(() -> {
@@ -66,13 +158,17 @@ public class AccountSetupService {
                             .email(setupToken.getEmail())
                             .fullName(request.getFullName())
                             .phone(request.getPhone())
+                            .passwordHash(passwordEncoder.encode(request.getPassword()))
                             .isLocked(false)
                             .build();
                     return accountRepository.save(newAccount);
                 });
 
         // Update account with password (and optionally update fullName/phone if provided)
-        account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        // Only update if account already existed
+        if (account.getPasswordHash() == null || "PENDING_SETUP".equals(account.getPasswordHash())) {
+            account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        }
         if (request.getFullName() != null && !request.getFullName().isBlank()) {
             account.setFullName(request.getFullName());
         }

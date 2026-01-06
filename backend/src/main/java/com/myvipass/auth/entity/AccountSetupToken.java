@@ -30,6 +30,9 @@ public class AccountSetupToken {
     @Column(nullable = false)
     private Long domainId;
 
+    @Column(nullable = true)
+    private String role;
+
     @Column(nullable = false)
     private LocalDateTime expiryDate;
 

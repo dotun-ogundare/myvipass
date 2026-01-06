@@ -173,6 +173,27 @@ public class MembershipController {
     }
 
     /**
+     * Update membership details (position and unit).
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can update membership details.</p>
+     * 
+     * @param membershipId membership ID
+     * @param request update request
+     * @return updated membership
+     */
+    @RequiresDomainChiefAdmin
+    @PutMapping("/{membershipId}")
+    public ResponseEntity<ApiResponse<MembershipResponse>> updateMembershipDetails(
+            @PathVariable Long membershipId,
+            @Valid @RequestBody com.myvipass.membership.dto.UpdateMembershipRequest request) {
+        log.info("Update membership details request for membershipId: {}", membershipId);
+        
+        MembershipResponse response = membershipService.updateMembershipDetails(membershipId, request);
+        
+        return ResponseEntity.ok(ApiResponse.success("Membership details updated successfully.", response));
+    }
+
+    /**
      * Suspend a membership.
      * 
      * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can suspend memberships.</p>

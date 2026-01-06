@@ -160,12 +160,13 @@ public class DomainOnboardingService {
                     .token(token)
                     .email(request.getAdminEmail())
                     .domainId(savedDomain.getId())
+                    .role("DOMAIN_CHIEF_ADMIN")
                     .expiryDate(expiryDate)
                     .used(false)
                     .build();
 
             setupTokenRepository.save(setupToken);
-            log.info("Setup token created for email: {}", request.getAdminEmail());
+            log.info("Setup token created with role DOMAIN_CHIEF_ADMIN for email: {}", request.getAdminEmail());
 
             // Send setup email to chief admin
             try {
@@ -173,6 +174,7 @@ public class DomainOnboardingService {
                 emailService.sendChiefAdminSetupEmail(
                         request.getAdminEmail(),
                         savedDomain.getName(),
+                        savedDomain.getType() != null ? savedDomain.getType().name() : "ORGANIZATION",
                         setupUrl,
                         String.valueOf(tokenValidityHours)
                 );

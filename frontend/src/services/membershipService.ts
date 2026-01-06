@@ -128,6 +128,18 @@ export const membershipService = {
     return response.data
   },
 
+  // Update membership details (position and unit)
+  async updateMembershipDetails(
+    membershipId: number,
+    data: { membershipPosition?: string; membershipUnit?: string }
+  ): Promise<ApiResponse<Membership>> {
+    const response = await apiClient.put<ApiResponse<Membership>>(
+      `/memberships/${membershipId}`,
+      data
+    )
+    return response.data
+  },
+
   // Get membership profile
   async getMembershipProfile(
     membershipId: number

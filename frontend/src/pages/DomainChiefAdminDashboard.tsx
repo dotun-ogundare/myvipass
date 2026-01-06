@@ -130,6 +130,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     info: '',
   })
   const [domainLogoFile, setDomainLogoFile] = useState<File | null>(null)
+  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
 
   // Fetch domain details and members
   const { data: domainData } = useDomain(activeDomain?.domainId || 0)
@@ -232,15 +233,20 @@ export const DomainChiefAdminDashboard: React.FC = () => {
         .toUpperCase()
         .replace(' ', '_')
       if (editFormData.role !== currentRole) {
+        // Always include DOMAIN_USER plus the selected role
+        const roles = ['DOMAIN_USER']
+        if (editFormData.role !== 'USER') {
+          roles.push(`DOMAIN_${editFormData.role}`)
+        }
         await membershipService.updateMembershipRoles(selectedMember.id, {
-          roles: [`DOMAIN_${editFormData.role}`],
+          roles: roles,
         })
       }
 
-      // Update profile (position and unit)
-      await membershipService.updateMembershipProfile(selectedMember.id, {
-        position: editFormData.membershipPosition,
-        department: editFormData.membershipUnit,
+      // Update membership details (position and unit)
+      await membershipService.updateMembershipDetails(selectedMember.id, {
+        membershipPosition: editFormData.membershipPosition,
+        membershipUnit: editFormData.membershipUnit,
       })
 
       setSnackbarMessage('Member updated successfully!')
@@ -374,7 +380,19 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
   const handleDomainLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setDomainLogoFile(e.target.files[0])
+      const file = e.target.files[0]
+      setDomainLogoFile(file)
+      // Create preview URL
+      const previewUrl = URL.createObjectURL(file)
+      setLogoPreviewUrl(previewUrl)
+    }
+  }
+
+  const handleRemoveLogo = () => {
+    setDomainLogoFile(null)
+    if (logoPreviewUrl) {
+      URL.revokeObjectURL(logoPreviewUrl)
+      setLogoPreviewUrl(null)
     }
   }
 
@@ -385,10 +403,11 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     try {
       if (domainLogoFile) {
         // Update with logo
-        const formData = new FormData()
-        formData.append('data', JSON.stringify(editDomainFormData))
-        formData.append('logo', domainLogoFile)
-        await domainService.updateDomainWithFormData(domain.id, formData)
+        await domainService.updateDomainWithFormData(
+          domain.id,
+          editDomainFormData,
+          domainLogoFile
+        )
       } else {
         // Update without logo
         await domainService.updateDomain(domain.id, editDomainFormData)
@@ -397,6 +416,11 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
       setEditDomainDialogOpen(false)
+      setDomainLogoFile(null)
+      if (logoPreviewUrl) {
+        URL.revokeObjectURL(logoPreviewUrl)
+        setLogoPreviewUrl(null)
+      }
       // Refresh domain data
       window.location.reload()
     } catch (error: any) {
@@ -677,6 +701,10 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                             info: domain.info || '',
                           })
                           setDomainLogoFile(null)
+                          if (logoPreviewUrl) {
+                            URL.revokeObjectURL(logoPreviewUrl)
+                            setLogoPreviewUrl(null)
+                          }
                           setEditDomainDialogOpen(true)
                         }}
                         sx={{ ml: 1 }}
@@ -1120,11 +1148,18 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           maxWidth="sm"
           fullWidth
         >
-          <DialogTitle>Add New Member</DialogTitle>
+          <DialogTitle>
+            Add New Member to{' '}
+            <Box
+              component="span"
+              sx={{ fontWeight: 'bold', color: 'primary.main' }}
+            >
+              {domain?.name}
+            </Box>
+          </DialogTitle>
           <DialogContent>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              Add a new member to {domain?.name}. They will receive an email to
-              complete their account setup.
+              They will receive an email to complete their account setup.
             </Typography>
 
             <TextField
@@ -1197,24 +1232,6 @@ export const DomainChiefAdminDashboard: React.FC = () => {
               margin="normal"
               helperText="e.g., Manager, Engineer, Accountant"
             />
-
-            <FormControl fullWidth margin="normal" required>
-              <InputLabel>Role</InputLabel>
-              <Select
-                value={formData.role}
-                label="Role"
-                onChange={(e) => handleInputChange('role', e.target.value)}
-              >
-                <MenuItem value="DOMAIN_USER">Domain User</MenuItem>
-                <MenuItem value="DOMAIN_ADMIN">Domain Admin</MenuItem>
-                <MenuItem value="DOMAIN_SECURITY_CONTROL">
-                  Domain Security
-                </MenuItem>
-              </Select>
-              <FormHelperText>
-                Select the role for this member in the domain
-              </FormHelperText>
-            </FormControl>
           </DialogContent>
           <DialogActions>
             <Button
@@ -1699,9 +1716,86 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   >
                     Logo
                   </Typography>
+
+                  {/* Current Logo Display */}
+                  {domain?.logoUrl && !logoPreviewUrl && (
+                    <Box sx={{ mb: 2 }}>
+                      <Typography variant="caption" color="text.secondary">
+                        Current Logo:
+                      </Typography>
+                      <Box
+                        sx={{
+                          mt: 1,
+                          p: 2,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          borderRadius: 1,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: 'background.paper',
+                        }}
+                      >
+                        <img
+                          src={`${
+                            import.meta.env.VITE_API_BASE_URL ||
+                            'http://localhost:8080/api/v1'
+                          }/uploads${domain.logoUrl}`}
+                          alt="Current domain logo"
+                          style={{
+                            maxWidth: '200px',
+                            maxHeight: '100px',
+                            objectFit: 'contain',
+                          }}
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement
+                            target.style.display = 'none'
+                            const parent = target.parentElement
+                            if (parent) {
+                              parent.innerHTML =
+                                '<span style="color: #999;">Logo not available</span>'
+                            }
+                          }}
+                        />
+                      </Box>
+                    </Box>
+                  )}
+
+                  {/* New Logo Preview */}
+                  {logoPreviewUrl && (
+                    <Box sx={{ mb: 2 }}>
+                      <Typography variant="caption" color="primary">
+                        New Logo Preview:
+                      </Typography>
+                      <Box
+                        sx={{
+                          mt: 1,
+                          p: 2,
+                          border: '2px solid',
+                          borderColor: 'primary.main',
+                          borderRadius: 1,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: 'background.paper',
+                        }}
+                      >
+                        <img
+                          src={logoPreviewUrl}
+                          alt="New logo preview"
+                          style={{
+                            maxWidth: '200px',
+                            maxHeight: '100px',
+                            objectFit: 'contain',
+                          }}
+                        />
+                      </Box>
+                    </Box>
+                  )}
+
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                     <Button variant="outlined" component="label">
-                      Choose File
+                      {domainLogoFile ? 'Change Logo' : 'Upload Logo'}
                       <input
                         type="file"
                         hidden
@@ -1709,10 +1803,25 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                         onChange={handleDomainLogoChange}
                       />
                     </Button>
-                    <Typography variant="body2" color="text.secondary">
-                      {domainLogoFile ? domainLogoFile.name : 'No file chosen'}
-                    </Typography>
+                    {domainLogoFile && (
+                      <>
+                        <Typography variant="body2" color="text.secondary">
+                          {domainLogoFile.name}
+                        </Typography>
+                        <Button
+                          size="small"
+                          color="error"
+                          onClick={handleRemoveLogo}
+                        >
+                          Remove
+                        </Button>
+                      </>
+                    )}
                   </Box>
+                  <FormHelperText>
+                    Upload a new logo to replace the current one (max 2MB, image
+                    files only)
+                  </FormHelperText>
                 </FormControl>
               </Grid>
             </Grid>

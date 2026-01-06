@@ -212,6 +212,59 @@ public class MembershipService {
         log.info("Member roles updated successfully: membershipId={}, roles={}", 
                 request.getMembershipId(), request.getRoles());
 
+        // Send email notification about role change
+        try {
+            String newRoleDisplay = formatRolesForDisplay(request.getRoles());
+            String domainType = membership.getDomain().getType() != null 
+                    ? membership.getDomain().getType().name() 
+                    : "ORGANIZATION";
+            
+            emailService.sendRoleChangeNotification(
+                membership.getAccount().getEmail(),
+                membership.getAccount().getFullName(),
+                membership.getDomain().getName(),
+                domainType,
+                newRoleDisplay
+            );
+            log.info("Role change notification sent to: {}", membership.getAccount().getEmail());
+        } catch (Exception e) {
+            log.error("Failed to send role change notification email", e);
+            // Don't fail the role update if email fails
+        }
+
+        // Reload with full details
+        DomainMembership updatedMembership = membershipRepository
+                .findByIdWithDetails(membership.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membership.getId()));
+
+        return membershipMapper.toResponse(updatedMembership);
+    }
+
+    /**
+     * Update membership details (position and unit).
+     * 
+     * @param membershipId membership ID
+     * @param request update request
+     * @return updated membership
+     */
+    @Transactional
+    public MembershipResponse updateMembershipDetails(Long membershipId, com.myvipass.membership.dto.UpdateMembershipRequest request) {
+        log.info("Updating membership details: membershipId={}", membershipId);
+
+        DomainMembership membership = membershipRepository.findById(membershipId)
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Update position and unit
+        if (request.getMembershipPosition() != null) {
+            membership.setMembershipPosition(request.getMembershipPosition());
+        }
+        if (request.getMembershipUnit() != null) {
+            membership.setMembershipUnit(request.getMembershipUnit());
+        }
+
+        membershipRepository.save(membership);
+        log.info("Membership details updated successfully: membershipId={}", membershipId);
+
         // Reload with full details
         DomainMembership updatedMembership = membershipRepository
                 .findByIdWithDetails(membership.getId())
@@ -450,6 +503,7 @@ public class MembershipService {
                         account.getEmail(),
                         account.getFullName(),
                         domain.getName(),
+                        domain.getType() != null ? domain.getType().name() : "ORGANIZATION",
                         roleDisplay
                 );
                 log.info("Domain notification email sent to existing user: {}", request.getEmail());
@@ -462,6 +516,7 @@ public class MembershipService {
                         .token(token)
                         .email(account.getEmail())
                         .domainId(domain.getId())
+                        .role(roles.isEmpty() ? null : roles.iterator().next().name())
                         .expiryDate(expiryDate)
                         .build();
                 setupTokenRepository.save(setupToken);
@@ -471,6 +526,7 @@ public class MembershipService {
                         request.getEmail(),
                         account.getFullName(),
                         domain.getName(),
+                        domain.getType() != null ? domain.getType().name() : "ORGANIZATION",
                         roleDisplay,
                         setupUrl,
                         tokenValidityHours
@@ -491,6 +547,24 @@ public class MembershipService {
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + savedMembership.getId()));
 
         return membershipMapper.toResponse(fullMembership);
+    }
+
+    /**
+     * Format roles for display in emails and UI.
+     * 
+     * @param roles set of roles
+     * @return formatted role string
+     */
+    private String formatRolesForDisplay(Set<Role> roles) {
+        if (roles.contains(Role.DOMAIN_ADMIN)) {
+            return "Domain Administrator";
+        } else if (roles.contains(Role.DOMAIN_SECURITY_CONTROL)) {
+            return "Security Control Officer";
+        } else if (roles.contains(Role.DOMAIN_USER)) {
+            return "Domain User";
+        } else {
+            return "User";
+        }
     }
 
     /**

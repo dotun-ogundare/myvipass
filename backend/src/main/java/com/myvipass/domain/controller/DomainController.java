@@ -242,14 +242,14 @@ public class DomainController {
     /**
      * Update domain with logo.
      * 
-     * <p>SUPER_ADMIN can update domains with logo upload.</p>
+     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can update domains with logo upload.</p>
      * 
      * @param domainId domain ID
      * @param request update details
      * @param logoFile logo file (optional)
      * @return updated domain
      */
-    @RequiresSuperAdmin
+    @RequiresDomainChiefAdmin
     @PutMapping(value = "/{domainId}/with-logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<DomainResponse>> updateDomainWithLogo(
             @PathVariable Long domainId,

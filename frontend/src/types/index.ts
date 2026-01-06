@@ -253,9 +253,12 @@ export interface UpdateMembershipRolesRequest {
 }
 
 export interface UpdateMembershipProfileRequest {
-  profileTitle?: string
-  profileDepartment?: string
-  profileOfficeLocation?: string
+  premisesNumber?: string
+  department?: string
+  division?: string
+  jobTitle?: string
+  nationalId?: string
+  dateOfBirth?: string
 }
 
 export interface MembershipProfile {
