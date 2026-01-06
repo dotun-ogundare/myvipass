@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Menu, MenuItem, IconButton, Chip } from '@mui/material'
 import { AccountCircle, Business, LogoutOutlined } from '@mui/icons-material'
+import { formatRolesString } from '../utils/roleDisplayUtils'
 import '../styles/global.css'
 
 export const Navbar: React.FC = () => {
@@ -34,40 +35,7 @@ export const Navbar: React.FC = () => {
       return 'User'
     }
 
-    // Convert roles to array
-    const roleList = roles.split(',').map((r) => r.trim())
-
-    // Role hierarchy
-    const roleHierarchy: Record<string, number> = {
-      DOMAIN_CHIEF_ADMIN: 4,
-      CHIEF_ADMIN: 4,
-      DOMAIN_ADMIN: 3,
-      ADMIN: 3,
-      DOMAIN_SECURITY_CONTROL: 2,
-      SECURITY_CONTROL: 2,
-      DOMAIN_USER: 1,
-      USER: 1,
-    }
-
-    // Find the highest role
-    let highestRole = roleList[0]
-    let highestPriority = 0
-
-    roleList.forEach((role) => {
-      const cleaned = role.replace('ROLE_', '').replace('DOMAIN_', '')
-      const priority = roleHierarchy[cleaned] || 0
-      if (priority > highestPriority) {
-        highestPriority = priority
-        highestRole = role
-      }
-    })
-
-    // Format the highest role for display
-    const cleaned = highestRole.replace('ROLE_', '').replace('DOMAIN_', '')
-    return cleaned
-      .split('_')
-      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-      .join(' ')
+    return formatRolesString(roles, activeDomain?.domainType)
   }
 
   return (

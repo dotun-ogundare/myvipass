@@ -3,6 +3,7 @@ import { Layout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import { DomainsPage } from './DomainsPage'
 import { DomainChiefAdminDashboard } from './DomainChiefAdminDashboard'
+import { getRoleDisplayName } from '../utils/roleDisplayUtils'
 
 export const HomePage: React.FC = () => {
   const { user, activeDomain, isLoading, isSuperAdmin } = useAuth()
@@ -116,7 +117,7 @@ export const HomePage: React.FC = () => {
             >
               {activeDomain.roles.split(',').map((role) => (
                 <span key={role.trim()} className="badge badge-info">
-                  {role.trim()}
+                  {getRoleDisplayName(role.trim(), activeDomain.domainType)}
                 </span>
               ))}
             </div>

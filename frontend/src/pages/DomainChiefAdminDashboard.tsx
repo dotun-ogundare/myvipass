@@ -39,8 +39,6 @@ import {
   Person,
   Business,
   Email,
-  Phone,
-  AccountCircle,
   ArrowUpward,
   ArrowDownward,
   Edit,
@@ -56,6 +54,12 @@ import { membershipService } from '../services/membershipService'
 import { accountService } from '../services/accountService'
 import { domainService } from '../services/domainService'
 import { MembershipStatus } from '../types'
+import {
+  formatRoles as formatRolesUtil,
+  getAvailableRoleOptions,
+  getRoleDisplayName,
+  getRoleFullTitle,
+} from '../utils/roleDisplayUtils'
 
 export const DomainChiefAdminDashboard: React.FC = () => {
   const { activeDomain, user, availableDomains, selectDomain } = useAuth()
@@ -181,41 +185,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   }
 
   const formatRoles = (roles: string[] | undefined) => {
-    if (!roles || roles.length === 0) {
-      return 'User'
-    }
-
-    // Role hierarchy: CHIEF_ADMIN > ADMIN > SECURITY_CONTROL > USER
-    const roleHierarchy = {
-      DOMAIN_CHIEF_ADMIN: 4,
-      CHIEF_ADMIN: 4,
-      DOMAIN_ADMIN: 3,
-      ADMIN: 3,
-      DOMAIN_SECURITY_CONTROL: 2,
-      SECURITY_CONTROL: 2,
-      DOMAIN_USER: 1,
-      USER: 1,
-    }
-
-    // Find the highest role
-    let highestRole = roles[0]
-    let highestPriority = 0
-
-    roles.forEach((role) => {
-      const cleaned = role.replace('ROLE_', '').replace('DOMAIN_', '')
-      const priority = roleHierarchy[cleaned as keyof typeof roleHierarchy] || 0
-      if (priority > highestPriority) {
-        highestPriority = priority
-        highestRole = role
-      }
-    })
-
-    // Format the highest role for display
-    const cleaned = highestRole.replace('ROLE_', '').replace('DOMAIN_', '')
-    return cleaned
-      .split('_')
-      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-      .join(' ')
+    return formatRolesUtil(roles, domain?.type)
   }
 
   const formatDate = (dateString: string) => {
@@ -241,11 +211,32 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
   const handleEditMember = (membership: any) => {
     setSelectedMember(membership)
-    const roleDisplay = formatRoles(membership.roles)
+
+    // Extract the actual role from the roles array
+    let roleValue = 'USER'
+    if (membership.roles && Array.isArray(membership.roles)) {
+      // Find the highest priority role
+      if (membership.roles.some((r: string) => r.includes('CHIEF_ADMIN'))) {
+        roleValue = 'CHIEF_ADMIN'
+      } else if (
+        membership.roles.some(
+          (r: string) => r.includes('ADMIN') && !r.includes('CHIEF')
+        )
+      ) {
+        roleValue = 'ADMIN'
+      } else if (
+        membership.roles.some((r: string) => r.includes('SECURITY_CONTROL'))
+      ) {
+        roleValue = 'SECURITY_CONTROL'
+      } else {
+        roleValue = 'USER'
+      }
+    }
+
     setEditFormData({
       membershipPosition: membership.membershipPosition || '',
       membershipUnit: membership.membershipUnit || '',
-      role: roleDisplay ? roleDisplay.toUpperCase().replace(' ', '_') : 'USER',
+      role: roleValue,
     })
     setEditMemberDialogOpen(true)
   }
@@ -255,11 +246,31 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
     setEditLoading(true)
     try {
+      // Extract the current role from the roles array
+      let currentRole = 'USER'
+      if (selectedMember.roles && Array.isArray(selectedMember.roles)) {
+        if (
+          selectedMember.roles.some((r: string) => r.includes('CHIEF_ADMIN'))
+        ) {
+          currentRole = 'CHIEF_ADMIN'
+        } else if (
+          selectedMember.roles.some(
+            (r: string) => r.includes('ADMIN') && !r.includes('CHIEF')
+          )
+        ) {
+          currentRole = 'ADMIN'
+        } else if (
+          selectedMember.roles.some((r: string) =>
+            r.includes('SECURITY_CONTROL')
+          )
+        ) {
+          currentRole = 'SECURITY_CONTROL'
+        } else {
+          currentRole = 'USER'
+        }
+      }
+
       // Update member role if changed
-      const roleDisplay = formatRoles(selectedMember.roles)
-      const currentRole = roleDisplay
-        ? roleDisplay.toUpperCase().replace(' ', '_')
-        : 'USER'
       if (editFormData.role !== currentRole) {
         // Always include DOMAIN_USER plus the selected role
         const roles = ['DOMAIN_USER']
@@ -464,7 +475,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
   // Format role name for display (shows only highest role)
   const formatRole = (role: string | string[]) => {
-    if (!role) return 'User'
+    if (!role) return getRoleDisplayName('USER', domain?.type)
 
     // Handle array or comma-separated string
     const rolesArray = Array.isArray(role)
@@ -621,68 +632,18 @@ export const DomainChiefAdminDashboard: React.FC = () => {
         <Box
           sx={{
             display: 'flex',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
             alignItems: 'center',
             mb: 3,
           }}
         >
-          <Typography variant="h4" component="h1">
-            Dashboard
+          <Typography
+            variant="h3"
+            component="h1"
+            sx={{ fontWeight: 700, letterSpacing: '0.05em' }}
+          >
+            {getRoleFullTitle(activeDomain?.roles || '', domain?.type)}
           </Typography>
-          <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-            <Box sx={{ textAlign: 'right', mr: 1 }}>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                display="block"
-                sx={{ fontWeight: 600 }}
-              >
-                Welcome,
-              </Typography>
-              <Typography variant="body1" fontWeight={600} display="block">
-                {user?.fullName || 'User'}
-              </Typography>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                display="block"
-              >
-                {user?.email}
-              </Typography>
-              <Typography
-                variant="caption"
-                color="primary.main"
-                display="block"
-                sx={{ fontWeight: 600, mt: 0.5 }}
-              >
-                {formatRole(activeDomain?.roles || '')}
-              </Typography>
-            </Box>
-            <Tooltip title="Edit My Profile">
-              <IconButton
-                color="primary"
-                onClick={handleOpenProfile}
-                sx={{
-                  bgcolor: 'grey.100',
-                  '&:hover': { bgcolor: 'grey.200' },
-                }}
-              >
-                <Edit />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Switch Domain">
-              <IconButton
-                color="primary"
-                onClick={() => setSwitchDomainDialogOpen(true)}
-                sx={{
-                  bgcolor: 'primary.light',
-                  '&:hover': { bgcolor: 'primary.main', color: 'white' },
-                }}
-              >
-                <SwapHoriz />
-              </IconButton>
-            </Tooltip>
-          </Box>
         </Box>
 
         {/* Domain Information Card */}
@@ -696,12 +657,12 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   flexDirection: { xs: 'column', md: 'row' },
                 }}
               >
-                {/* Logo Section */}
+                {/* Logo Section - Left Side */}
                 {domain.logoUrl && (
                   <Box
                     sx={{
                       width: { xs: '100%', md: 180 },
-                      height: { xs: 140, md: 180 },
+                      height: { xs: 140, md: 'auto' },
                       flexShrink: 0,
                       display: 'flex',
                       alignItems: 'center',
@@ -734,173 +695,257 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   </Box>
                 )}
 
-                {/* Information Section */}
+                {/* Right Side - All Content */}
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  {/* Header */}
-                  <Box sx={{ mb: 3 }}>
-                    <Typography
-                      variant="h4"
-                      component="h1"
-                      gutterBottom
-                      sx={{ fontWeight: 600 }}
-                    >
-                      {domain.name}
-                      {/* Only domain chief admin can edit domain details */}
-                      {isDomainChiefAdmin && (
-                        <IconButton
+                  {/* Top Row: Domain Name & Chips on Left, User Info on Right */}
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      mb: 3,
+                      gap: 2,
+                    }}
+                  >
+                    {/* Domain Name and Chips */}
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        variant="h4"
+                        component="h1"
+                        gutterBottom
+                        sx={{ fontWeight: 600 }}
+                      >
+                        {domain.name}
+                        {/* Only domain chief admin can edit domain details */}
+                        {isDomainChiefAdmin && (
+                          <IconButton
+                            size="small"
+                            onClick={() => {
+                              setEditDomainFormData({
+                                name: domain.name,
+                                address: domain.address,
+                                city: domain.city || '',
+                                state: domain.state || '',
+                                country: domain.country || '',
+                                contactEmail: domain.contactEmail,
+                                contactPhone: domain.phone || '',
+                                info: domain.info || '',
+                              })
+                              setDomainLogoFile(null)
+                              if (logoPreviewUrl) {
+                                URL.revokeObjectURL(logoPreviewUrl)
+                                setLogoPreviewUrl(null)
+                              }
+                              setEditDomainDialogOpen(true)
+                            }}
+                            sx={{ ml: 1 }}
+                          >
+                            <Edit fontSize="small" />
+                          </IconButton>
+                        )}
+                      </Typography>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          gap: 1,
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Chip
+                          icon={<Business />}
+                          label={domain.type
+                            .split('_')
+                            .map(
+                              (word) =>
+                                word.charAt(0) + word.slice(1).toLowerCase()
+                            )
+                            .join(' ')}
                           size="small"
-                          onClick={() => {
-                            setEditDomainFormData({
-                              name: domain.name,
-                              address: domain.address,
-                              city: domain.city || '',
-                              state: domain.state || '',
-                              country: domain.country || '',
-                              contactEmail: domain.contactEmail,
-                              contactPhone: domain.phone || '',
-                              info: domain.info || '',
-                            })
-                            setDomainLogoFile(null)
-                            if (logoPreviewUrl) {
-                              URL.revokeObjectURL(logoPreviewUrl)
-                              setLogoPreviewUrl(null)
-                            }
-                            setEditDomainDialogOpen(true)
-                          }}
-                          sx={{ ml: 1 }}
-                        >
-                          <Edit fontSize="small" />
-                        </IconButton>
-                      )}
-                    </Typography>
+                          variant="outlined"
+                        />
+                        <Chip
+                          label={domain.status}
+                          color={
+                            domain.status === 'ACTIVE' ? 'success' : 'default'
+                          }
+                          size="small"
+                        />
+                        <Chip
+                          label={`${domain.activeMemberCount || 0} Members`}
+                          size="small"
+                          variant="outlined"
+                        />
+                      </Box>
+                    </Box>
+
+                    {/* User Info */}
                     <Box
-                      sx={{
-                        display: 'flex',
-                        gap: 1,
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                      }}
+                      sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}
                     >
-                      <Chip
-                        icon={<Business />}
-                        label={domain.type
-                          .split('_')
-                          .map(
-                            (word) =>
-                              word.charAt(0) + word.slice(1).toLowerCase()
-                          )
-                          .join(' ')}
-                        size="small"
-                        variant="outlined"
-                      />
-                      <Chip
-                        label={domain.status}
-                        color={
-                          domain.status === 'ACTIVE' ? 'success' : 'default'
-                        }
-                        size="small"
-                      />
-                      <Chip
-                        label={`${domain.activeMemberCount || 0} Members`}
-                        size="small"
-                        variant="outlined"
-                      />
+                      <Box sx={{ textAlign: 'right' }}>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          display="block"
+                          sx={{ fontWeight: 600 }}
+                        >
+                          Welcome,
+                        </Typography>
+                        <Typography
+                          variant="body1"
+                          fontWeight={600}
+                          display="block"
+                        >
+                          {user?.fullName || 'User'}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          display="block"
+                        >
+                          {user?.email}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          color="primary.main"
+                          display="block"
+                          sx={{ fontWeight: 600, mt: 0.5 }}
+                        >
+                          {formatRole(activeDomain?.roles || '')}
+                        </Typography>
+                      </Box>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 1,
+                        }}
+                      >
+                        <Tooltip title="Edit My Profile">
+                          <IconButton
+                            color="primary"
+                            onClick={handleOpenProfile}
+                            size="small"
+                            sx={{
+                              bgcolor: 'grey.100',
+                              '&:hover': { bgcolor: 'grey.200' },
+                            }}
+                          >
+                            <Edit fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Switch Domain">
+                          <IconButton
+                            color="primary"
+                            onClick={() => setSwitchDomainDialogOpen(true)}
+                            size="small"
+                            sx={{
+                              bgcolor: 'primary.light',
+                              '&:hover': {
+                                bgcolor: 'primary.main',
+                                color: 'white',
+                              },
+                            }}
+                          >
+                            <SwapHoriz fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
                     </Box>
                   </Box>
 
-                  {/* Information & Address Table */}
-                  <Box sx={{ maxWidth: '50%' }}>
-                    <Grid container spacing={2}>
-                      <Grid item xs={6}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{
-                            textTransform: 'uppercase',
-                            fontWeight: 600,
-                            display: 'block',
-                            mb: 1,
-                          }}
-                        >
-                          Information
-                        </Typography>
-                        {domain.info ? (
-                          <Box>
-                            <Typography
-                              variant="body2"
-                              sx={{
-                                whiteSpace: 'pre-line',
-                                lineHeight: 1.6,
-                              }}
-                            >
-                              {infoExpanded
-                                ? domain.info
-                                : domain.info.length > 50
-                                ? `${domain.info.substring(0, 50)}...`
-                                : domain.info}
-                            </Typography>
-                            {domain.info.length > 50 && (
-                              <IconButton
-                                size="small"
-                                onClick={() => setInfoExpanded(!infoExpanded)}
-                                sx={{ mt: 0.5 }}
-                              >
-                                {infoExpanded ? (
-                                  <ExpandLess fontSize="small" />
-                                ) : (
-                                  <ExpandMore fontSize="small" />
-                                )}
-                              </IconButton>
-                            )}
-                          </Box>
-                        ) : (
+                  {/* Information & Address Grid */}
+                  <Grid container spacing={2}>
+                    <Grid item xs={6}>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          textTransform: 'uppercase',
+                          fontWeight: 600,
+                          display: 'block',
+                          mb: 1,
+                        }}
+                      >
+                        Information
+                      </Typography>
+                      {domain.info ? (
+                        <Box>
                           <Typography
                             variant="body2"
-                            color="text.secondary"
-                            sx={{ fontStyle: 'italic' }}
+                            sx={{
+                              whiteSpace: 'pre-line',
+                              lineHeight: 1.6,
+                            }}
                           >
-                            No information available
+                            {infoExpanded
+                              ? domain.info
+                              : domain.info.length > 50
+                              ? `${domain.info.substring(0, 50)}...`
+                              : domain.info}
                           </Typography>
-                        )}
-                      </Grid>
-
-                      <Grid item xs={6}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{
-                            textTransform: 'uppercase',
-                            fontWeight: 600,
-                            display: 'block',
-                            mb: 1,
-                          }}
-                        >
-                          Address
-                        </Typography>
+                          {domain.info.length > 50 && (
+                            <IconButton
+                              size="small"
+                              onClick={() => setInfoExpanded(!infoExpanded)}
+                              sx={{ mt: 0.5 }}
+                            >
+                              {infoExpanded ? (
+                                <ExpandLess fontSize="small" />
+                              ) : (
+                                <ExpandMore fontSize="small" />
+                              )}
+                            </IconButton>
+                          )}
+                        </Box>
+                      ) : (
                         <Typography
                           variant="body2"
-                          sx={{
-                            lineHeight: 1.6,
-                          }}
+                          color="text.secondary"
+                          sx={{ fontStyle: 'italic' }}
                         >
-                          {domain.address}
-                          {domain.city && (
-                            <>
-                              <br />
-                              {domain.city}
-                              {domain.state && `, ${domain.state}`}
-                            </>
-                          )}
-                          {domain.country && (
-                            <>
-                              <br />
-                              {domain.country}
-                            </>
-                          )}
+                          No information available
                         </Typography>
-                      </Grid>
+                      )}
                     </Grid>
-                  </Box>
+
+                    <Grid item xs={6}>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          textTransform: 'uppercase',
+                          fontWeight: 600,
+                          display: 'block',
+                          mb: 1,
+                        }}
+                      >
+                        Address
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          lineHeight: 1.6,
+                        }}
+                      >
+                        {domain.address}
+                        {domain.city && (
+                          <>
+                            <br />
+                            {domain.city}
+                            {domain.state && `, ${domain.state}`}
+                          </>
+                        )}
+                        {domain.country && (
+                          <>
+                            <br />
+                            {domain.country}
+                          </>
+                        )}
+                      </Typography>
+                    </Grid>
+                  </Grid>
                 </Box>
               </Box>
             </CardContent>
@@ -1297,20 +1342,30 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                 label="Role"
                 onChange={(e) => handleInputChange('role', e.target.value)}
               >
-                <MenuItem value="DOMAIN_USER">Domain User</MenuItem>
-                {isDomainChiefAdmin && (
-                  <MenuItem value="DOMAIN_ADMIN">Domain Admin</MenuItem>
-                )}
-                {isDomainChiefAdmin && (
-                  <MenuItem value="DOMAIN_SECURITY_CONTROL">
-                    Domain Security
-                  </MenuItem>
+                {getAvailableRoleOptions(domain?.type, isDomainChiefAdmin).map(
+                  (option) => (
+                    <MenuItem key={option.value} value={option.value}>
+                      {option.label}
+                    </MenuItem>
+                  )
                 )}
               </Select>
               <FormHelperText>
                 {isDomainChiefAdmin
                   ? 'Select the role for this member in the domain'
-                  : 'Domain admins can only add domain users'}
+                  : `${
+                      domain?.type === 'ESTATE'
+                        ? 'Supporting admins'
+                        : domain?.type === 'EVENT_CENTER'
+                        ? 'Event co-owners'
+                        : 'Admins'
+                    } can only add ${
+                      domain?.type === 'ESTATE'
+                        ? 'residents'
+                        : domain?.type === 'EVENT_CENTER'
+                        ? 'event stakeholders'
+                        : 'staff'
+                    }`}
               </FormHelperText>
             </FormControl>
 
@@ -1621,11 +1676,59 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                       setEditFormData({ ...editFormData, role: e.target.value })
                     }
                   >
-                    <MenuItem value="USER">Domain User</MenuItem>
-                    <MenuItem value="ADMIN">Domain Admin</MenuItem>
-                    <MenuItem value="SECURITY_CONTROL">
-                      Domain Security
-                    </MenuItem>
+                    {(() => {
+                      const domainType =
+                        domain?.type?.toUpperCase() || 'ORGANIZATION'
+                      if (domainType === 'ESTATE') {
+                        return [
+                          <MenuItem key="USER" value="USER">
+                            RESIDENT
+                          </MenuItem>,
+                          <MenuItem key="ADMIN" value="ADMIN">
+                            SUPPORTING ADMIN
+                          </MenuItem>,
+                          <MenuItem
+                            key="SECURITY_CONTROL"
+                            value="SECURITY_CONTROL"
+                          >
+                            SECURITY
+                          </MenuItem>,
+                        ]
+                      } else if (
+                        domainType === 'EVENT' ||
+                        domainType === 'EVENT_CENTER'
+                      ) {
+                        return [
+                          <MenuItem key="USER" value="USER">
+                            EVENT STAKEHOLDER
+                          </MenuItem>,
+                          <MenuItem key="ADMIN" value="ADMIN">
+                            EVENT CO-OWNER
+                          </MenuItem>,
+                          <MenuItem
+                            key="SECURITY_CONTROL"
+                            value="SECURITY_CONTROL"
+                          >
+                            SECURITY
+                          </MenuItem>,
+                        ]
+                      } else {
+                        return [
+                          <MenuItem key="USER" value="USER">
+                            STAFF
+                          </MenuItem>,
+                          <MenuItem key="ADMIN" value="ADMIN">
+                            ADMIN
+                          </MenuItem>,
+                          <MenuItem
+                            key="SECURITY_CONTROL"
+                            value="SECURITY_CONTROL"
+                          >
+                            SECURITY
+                          </MenuItem>,
+                        ]
+                      }
+                    })()}
                   </Select>
                   <FormHelperText>
                     Update the role for this member
@@ -1844,7 +1947,12 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                             {domain.domainName}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {formatRole(domain.roles)}
+                            {formatRolesUtil(
+                              Array.isArray(domain.roles)
+                                ? domain.roles
+                                : domain.roles.split(',').map((r) => r.trim()),
+                              domain.domainType
+                            )}
                           </Typography>
                         </Box>
                       </Box>

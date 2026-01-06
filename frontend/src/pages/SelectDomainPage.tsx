@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { formatRolesString } from '../utils/roleDisplayUtils'
 import '../styles/global.css'
 
 export const SelectDomainPage: React.FC = () => {
@@ -9,44 +10,6 @@ export const SelectDomainPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false)
   const { availableDomains, selectDomain, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
-
-  // Format roles to show only the highest role
-  const formatRoles = (rolesString: string): string => {
-    if (!rolesString) return 'User'
-
-    const roleHierarchy: Record<string, number> = {
-      DOMAIN_CHIEF_ADMIN: 4,
-      CHIEF_ADMIN: 4,
-      DOMAIN_ADMIN: 3,
-      ADMIN: 3,
-      DOMAIN_SECURITY_CONTROL: 2,
-      SECURITY_CONTROL: 2,
-      DOMAIN_USER: 1,
-      USER: 1,
-    }
-
-    const roles = rolesString.split(',').map((r) => r.trim())
-
-    // Find the highest role
-    let highestRole = roles[0]
-    let highestPriority = 0
-
-    roles.forEach((role) => {
-      const cleaned = role.replace('ROLE_', '').replace('DOMAIN_', '')
-      const priority = roleHierarchy[cleaned] || 0
-      if (priority > highestPriority) {
-        highestPriority = priority
-        highestRole = role
-      }
-    })
-
-    // Format the highest role for display
-    const cleaned = highestRole.replace('ROLE_', '').replace('DOMAIN_', '')
-    return cleaned
-      .split('_')
-      .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-      .join(' ')
-  }
 
   // Redirect super admins to dashboard
   useEffect(() => {
@@ -124,7 +87,10 @@ export const SelectDomainPage: React.FC = () => {
                 (d) => d.domainId === selectedDomainId
               )
               const roleDisplay = selectedDomain?.roles
-                ? formatRoles(selectedDomain.roles)
+                ? formatRolesString(
+                    selectedDomain.roles,
+                    selectedDomain.domainType
+                  )
                 : 'User'
               return (
                 <div style={rolesContainerStyle}>

@@ -4,6 +4,7 @@ import { useMembershipsByDomain } from '../hooks/useMemberships'
 import { useAuth } from '../contexts/AuthContext'
 import { Layout } from '../components/Layout'
 import { MembershipStatus } from '../types'
+import { getRoleDisplayName } from '../utils/roleDisplayUtils'
 
 export const MembershipsPage: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -102,7 +103,10 @@ export const MembershipsPage: React.FC = () => {
                         >
                           {membership.roles.map((role) => (
                             <span key={role} className="badge badge-info">
-                              {role}
+                              {getRoleDisplayName(
+                                role,
+                                activeDomain?.domainType
+                              )}
                             </span>
                           ))}
                         </div>

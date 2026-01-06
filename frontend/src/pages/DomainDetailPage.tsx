@@ -9,6 +9,7 @@ import {
 import { useMembershipsByDomain } from '../hooks/useMemberships'
 import { Layout } from '../components/Layout'
 import { DomainStatus } from '../types'
+import { formatRoles } from '../utils/roleDisplayUtils'
 
 export const DomainDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -270,7 +271,7 @@ export const DomainDetailPage: React.FC = () => {
                     {membership.accountFullName}
                   </p>
                   <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                    {membership.roles.join(', ')}
+                    {formatRoles(membership.roles, domainData?.data.type)}
                   </p>
                 </div>
               ))}

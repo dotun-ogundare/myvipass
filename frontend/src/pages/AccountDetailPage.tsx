@@ -10,6 +10,7 @@ import {
 import { useMembershipsByAccount } from '../hooks/useMemberships'
 import { Layout } from '../components/Layout'
 import { AccountStatus, MembershipStatus } from '../types'
+import { formatRoles } from '../utils/roleDisplayUtils'
 
 export const AccountDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -278,7 +279,7 @@ export const AccountDetailPage: React.FC = () => {
                     </span>
                   </div>
                   <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                    Roles: {membership.roles.join(', ')}
+                    Roles: {formatRoles(membership.roles, undefined)}
                   </p>
                   {membership.profileTitle && (
                     <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
