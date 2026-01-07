@@ -205,6 +205,7 @@ export interface CreateAccountRequest {
 export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
+  confirmPassword: string
 }
 
 // Membership Types

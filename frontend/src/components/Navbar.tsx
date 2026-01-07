@@ -1,15 +1,68 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { Menu, MenuItem, IconButton, Chip } from '@mui/material'
-import { AccountCircle, Business, LogoutOutlined } from '@mui/icons-material'
+import {
+  Menu,
+  MenuItem,
+  IconButton,
+  Chip,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Button,
+  Typography,
+  Snackbar,
+  Alert,
+  ListItemIcon,
+  ListItemText,
+} from '@mui/material'
+import {
+  AccountCircle,
+  Business,
+  LogoutOutlined,
+  Settings,
+  Edit,
+  Lock,
+} from '@mui/icons-material'
 import { formatRolesString } from '../utils/roleDisplayUtils'
+import { accountService } from '../services/accountService'
 import '../styles/global.css'
 
 export const Navbar: React.FC = () => {
   const { user, activeDomain, logout, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
+  const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(
+    null
+  )
+
+  // Profile dialog state
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false)
+  const [profileFormData, setProfileFormData] = useState({
+    fullName: '',
+    phone: '',
+  })
+  const [profileLoading, setProfileLoading] = useState(false)
+
+  // Password dialog state
+  const [changePasswordDialogOpen, setChangePasswordDialogOpen] =
+    useState(false)
+  const [passwordFormData, setPasswordFormData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  })
+  const [passwordLoading, setPasswordLoading] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+
+  // Snackbar state
+  const [snackbarOpen, setSnackbarOpen] = useState(false)
+  const [snackbarMessage, setSnackbarMessage] = useState('')
+  const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
+    'success'
+  )
 
   const handleLogout = async () => {
     await logout()
@@ -22,6 +75,112 @@ export const Navbar: React.FC = () => {
 
   const handleMenuClose = () => {
     setAnchorEl(null)
+  }
+
+  const handleSettingsOpen = (event: React.MouseEvent<HTMLElement>) => {
+    setSettingsAnchorEl(event.currentTarget)
+  }
+
+  const handleSettingsClose = () => {
+    setSettingsAnchorEl(null)
+  }
+
+  // Profile handlers
+  const handleOpenProfile = () => {
+    setProfileFormData({
+      fullName: user?.fullName || '',
+      phone: user?.phone || '',
+    })
+    setProfileDialogOpen(true)
+    handleSettingsClose()
+  }
+
+  const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setProfileFormData({
+      ...profileFormData,
+      [e.target.name]: e.target.value,
+    })
+  }
+
+  const handleProfileSubmit = async () => {
+    if (!user?.accountId) return
+
+    setProfileLoading(true)
+    try {
+      await accountService.updateAccount(user.accountId, {
+        fullName: profileFormData.fullName,
+        phone: profileFormData.phone,
+      })
+      setSnackbarMessage('Profile updated successfully')
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setProfileDialogOpen(false)
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to update profile'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setProfileLoading(false)
+    }
+  }
+
+  // Password change handlers
+  const handleOpenChangePassword = () => {
+    setPasswordFormData({
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    })
+    setPasswordError('')
+    setChangePasswordDialogOpen(true)
+    handleSettingsClose()
+  }
+
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPasswordFormData({
+      ...passwordFormData,
+      [e.target.name]: e.target.value,
+    })
+    setPasswordError('')
+  }
+
+  const handlePasswordSubmit = async () => {
+    if (passwordFormData.newPassword !== passwordFormData.confirmPassword) {
+      setPasswordError('New passwords do not match')
+      return
+    }
+
+    if (passwordFormData.newPassword.length < 8) {
+      setPasswordError('Password must be at least 8 characters long')
+      return
+    }
+
+    setPasswordLoading(true)
+    try {
+      await accountService.changePassword(passwordFormData)
+      setSnackbarMessage(
+        'Password changed successfully! Check your email for confirmation.'
+      )
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setChangePasswordDialogOpen(false)
+      setPasswordFormData({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      })
+    } catch (error: any) {
+      const errorMessage =
+        error.response?.data?.message || 'Failed to change password'
+      setPasswordError(errorMessage)
+      setSnackbarMessage(errorMessage)
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setPasswordLoading(false)
+    }
   }
 
   // Get user's role for display
@@ -128,6 +287,44 @@ export const Navbar: React.FC = () => {
                 <span style={usernameStyle}>
                   {user.firstName} {user.lastName}
                 </span>
+                <IconButton
+                  onClick={handleSettingsOpen}
+                  size="small"
+                  sx={{
+                    color: 'white',
+                    '&:hover': {
+                      bgcolor: 'rgba(255, 255, 255, 0.1)',
+                    },
+                  }}
+                >
+                  <Settings sx={{ fontSize: '20px' }} />
+                </IconButton>
+                <Menu
+                  anchorEl={settingsAnchorEl}
+                  open={Boolean(settingsAnchorEl)}
+                  onClose={handleSettingsClose}
+                  anchorOrigin={{
+                    vertical: 'bottom',
+                    horizontal: 'right',
+                  }}
+                  transformOrigin={{
+                    vertical: 'top',
+                    horizontal: 'right',
+                  }}
+                >
+                  <MenuItem onClick={handleOpenProfile}>
+                    <ListItemIcon>
+                      <Edit fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>Edit My Profile</ListItemText>
+                  </MenuItem>
+                  <MenuItem onClick={handleOpenChangePassword}>
+                    <ListItemIcon>
+                      <Lock fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>Change Password</ListItemText>
+                  </MenuItem>
+                </Menu>
                 <button
                   onClick={handleLogout}
                   className="btn btn-secondary"
@@ -151,6 +348,147 @@ export const Navbar: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Edit Profile Dialog */}
+      <Dialog
+        open={profileDialogOpen}
+        onClose={() => setProfileDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Edit My Profile</DialogTitle>
+        <DialogContent>
+          <TextField
+            fullWidth
+            label="Email"
+            value={user?.email || ''}
+            margin="normal"
+            disabled
+            helperText="Email address cannot be changed"
+          />
+          <TextField
+            fullWidth
+            label="Full Name"
+            name="fullName"
+            value={profileFormData.fullName}
+            onChange={handleProfileChange}
+            margin="normal"
+            required
+          />
+          <TextField
+            fullWidth
+            label="Phone"
+            name="phone"
+            value={profileFormData.phone}
+            onChange={handleProfileChange}
+            margin="normal"
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setProfileDialogOpen(false)}
+            disabled={profileLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleProfileSubmit}
+            variant="contained"
+            color="primary"
+            disabled={profileLoading || !profileFormData.fullName}
+          >
+            {profileLoading ? 'Saving...' : 'Save Changes'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Change Password Dialog */}
+      <Dialog
+        open={changePasswordDialogOpen}
+        onClose={() => !passwordLoading && setChangePasswordDialogOpen(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Change Password</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Enter your current password and choose a new password.
+          </Typography>
+          <TextField
+            fullWidth
+            label="Current Password"
+            name="currentPassword"
+            type="password"
+            value={passwordFormData.currentPassword}
+            onChange={handlePasswordChange}
+            margin="normal"
+            required
+            autoComplete="current-password"
+          />
+          <TextField
+            fullWidth
+            label="New Password"
+            name="newPassword"
+            type="password"
+            value={passwordFormData.newPassword}
+            onChange={handlePasswordChange}
+            margin="normal"
+            required
+            autoComplete="new-password"
+            helperText="Password must be at least 8 characters long"
+          />
+          <TextField
+            fullWidth
+            label="Confirm New Password"
+            name="confirmPassword"
+            type="password"
+            value={passwordFormData.confirmPassword}
+            onChange={handlePasswordChange}
+            margin="normal"
+            required
+            autoComplete="new-password"
+            error={!!passwordError}
+            helperText={passwordError}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setChangePasswordDialogOpen(false)}
+            disabled={passwordLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handlePasswordSubmit}
+            variant="contained"
+            color="primary"
+            disabled={
+              passwordLoading ||
+              !passwordFormData.currentPassword ||
+              !passwordFormData.newPassword ||
+              !passwordFormData.confirmPassword
+            }
+          >
+            {passwordLoading ? 'Changing...' : 'Change Password'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={6000}
+        onClose={() => setSnackbarOpen(false)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setSnackbarOpen(false)}
+          severity={snackbarSeverity}
+          sx={{ width: '100%' }}
+        >
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
     </nav>
   )
 }

@@ -10,6 +10,7 @@ import com.myvipass.common.exception.ResourceAlreadyExistsException;
 import com.myvipass.common.exception.ResourceNotFoundException;
 import com.myvipass.common.exception.ValidationException;
 import com.myvipass.account.entity.Account;
+import com.myvipass.messaging.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -31,6 +32,7 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
     private final PasswordEncoder passwordEncoder;
+    private final EmailService emailService;
 
     /**
      * Create a new account.
@@ -187,6 +189,9 @@ public class AccountService {
         // Update password
         account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         accountRepository.save(account);
+
+        // Send email notification
+        emailService.sendPasswordChangeNotification(account.getEmail(), account.getFullName());
 
         log.info("Password changed successfully for account: {}", accountId);
     }

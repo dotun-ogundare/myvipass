@@ -752,6 +752,106 @@ public class EmailService {
     }
 
     /**
+     * Send password change confirmation notification.
+     */
+    @Async
+    public void sendPasswordChangeNotification(String email, String fullName) {
+        log.info("Sending password change notification to: {}", email);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <style>
+                    body {
+                        font-family: Arial, sans-serif;
+                        line-height: 1.6;
+                        color: #333;
+                    }
+                    .container {
+                        max-width: 600px;
+                        margin: 0 auto;
+                        padding: 20px;
+                    }
+                    .header {
+                        background-color: #2196F3;
+                        color: white;
+                        padding: 20px;
+                        text-align: center;
+                        border-radius: 5px 5px 0 0;
+                    }
+                    .content {
+                        background-color: #f9f9f9;
+                        padding: 30px;
+                        border-radius: 0 0 5px 5px;
+                    }
+                    .alert-box {
+                        background-color: #fff3cd;
+                        border-left: 4px solid #ffc107;
+                        padding: 15px;
+                        margin: 20px 0;
+                    }
+                    .footer {
+                        margin-top: 20px;
+                        text-align: center;
+                        color: #666;
+                        font-size: 12px;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h1>Password Changed Successfully</h1>
+                    </div>
+                    <div class="content">
+                        <p>Dear %s,</p>
+                        
+                        <p>Your ViPass account password has been successfully changed.</p>
+                        
+                        <div class="alert-box">
+                            <strong>Security Notice:</strong> If you did not make this change, please contact support immediately and secure your account.
+                        </div>
+                        
+                        <p><strong>Details:</strong></p>
+                        <ul>
+                            <li><strong>Email:</strong> %s</li>
+                            <li><strong>Changed On:</strong> %s</li>
+                        </ul>
+                        
+                        <p>For your security:</p>
+                        <ul>
+                            <li>Never share your password with anyone</li>
+                            <li>Use a strong, unique password</li>
+                            <li>Change your password regularly</li>
+                            <li>Report any suspicious activity immediately</li>
+                        </ul>
+                        
+                        <p>If you have any questions or concerns, please contact our support team.</p>
+                        
+                        <p>Best regards,<br/>
+                        The ViPass Team</p>
+                    </div>
+                    <div class="footer">
+                        <p>This is an automated message. Please do not reply to this email.</p>
+                    </div>
+                </div>
+            </body>
+            </html>
+            """,
+            fullName,
+            email,
+            java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a"))
+        );
+
+        sendHtmlEmail(
+            email,
+            "Password Changed Successfully - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
      * Send a simple plain text email.
      */
     @Async
