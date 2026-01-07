@@ -15,6 +15,10 @@ import {
   IconButton,
   Link,
   CircularProgress,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material'
 import {
   Visibility,
@@ -24,6 +28,7 @@ import {
   LoginOutlined,
 } from '@mui/icons-material'
 import { useAuth } from '../contexts/AuthContext'
+import { apiClient } from '../lib/axios'
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -38,6 +43,15 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+
+  // Forgot password state
+  const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState('')
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false)
+  const [forgotPasswordSuccess, setForgotPasswordSuccess] = useState(false)
+  const [forgotPasswordError, setForgotPasswordError] = useState<string | null>(
+    null
+  )
 
   const {
     control,
@@ -76,6 +90,38 @@ export function LoginPage() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleForgotPassword = async () => {
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!forgotPasswordEmail || !emailRegex.test(forgotPasswordEmail)) {
+      setForgotPasswordError('Please enter a valid email address')
+      return
+    }
+
+    setForgotPasswordLoading(true)
+    setForgotPasswordError(null)
+
+    try {
+      await apiClient.post('/auth/forgot-password', {
+        email: forgotPasswordEmail,
+      })
+      setForgotPasswordSuccess(true)
+    } catch (err: any) {
+      console.error('Forgot password error:', err)
+      // Always show generic message for security
+      setForgotPasswordSuccess(true)
+    } finally {
+      setForgotPasswordLoading(false)
+    }
+  }
+
+  const handleCloseForgotPassword = () => {
+    setForgotPasswordOpen(false)
+    setForgotPasswordEmail('')
+    setForgotPasswordSuccess(false)
+    setForgotPasswordError(null)
   }
 
   return (
@@ -223,6 +269,19 @@ export function LoginPage() {
                   'Sign In'
                 )}
               </Button>
+
+              {/* Forgot Password Link */}
+              <Box sx={{ mt: 2, textAlign: 'center' }}>
+                <Link
+                  component="button"
+                  type="button"
+                  variant="body2"
+                  onClick={() => setForgotPasswordOpen(true)}
+                  sx={{ cursor: 'pointer', textDecoration: 'none' }}
+                >
+                  Forgot password?
+                </Link>
+              </Box>
             </Box>
           </form>
 
@@ -241,6 +300,69 @@ export function LoginPage() {
             </Typography>
           </Box>
         </Paper>
+
+        {/* Forgot Password Dialog */}
+        <Dialog
+          open={forgotPasswordOpen}
+          onClose={handleCloseForgotPassword}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle>Reset Password</DialogTitle>
+          <DialogContent>
+            {forgotPasswordSuccess ? (
+              <Alert severity="success" sx={{ mt: 2 }}>
+                If an account exists with that email, you will receive password
+                reset instructions shortly. Please check your email.
+              </Alert>
+            ) : (
+              <>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ mb: 3 }}
+                >
+                  Enter your email address and we'll send you instructions to
+                  reset your password.
+                </Typography>
+                <TextField
+                  fullWidth
+                  label="Email Address"
+                  type="email"
+                  value={forgotPasswordEmail}
+                  onChange={(e) => setForgotPasswordEmail(e.target.value)}
+                  disabled={forgotPasswordLoading}
+                  error={!!forgotPasswordError}
+                  helperText={forgotPasswordError}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Email color="action" />
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+              </>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={handleCloseForgotPassword}
+              disabled={forgotPasswordLoading}
+            >
+              {forgotPasswordSuccess ? 'Close' : 'Cancel'}
+            </Button>
+            {!forgotPasswordSuccess && (
+              <Button
+                onClick={handleForgotPassword}
+                variant="contained"
+                disabled={forgotPasswordLoading || !forgotPasswordEmail}
+              >
+                {forgotPasswordLoading ? 'Sending...' : 'Send Reset Link'}
+              </Button>
+            )}
+          </DialogActions>
+        </Dialog>
       </Container>
     </Box>
   )

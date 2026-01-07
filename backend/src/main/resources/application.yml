@@ -55,6 +55,12 @@ spring:
             port: 465
     default-encoding: UTF-8
 
+app:
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:5173}
+  password-reset:
+    token-validity-hours: 24
+
 server:
   port: 8080
   error:

@@ -4,11 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.myvipass.auth.dto.CompleteAccountSetupRequest;
 import com.myvipass.auth.dto.DomainSelectionRequest;
 import com.myvipass.auth.dto.DomainSetupInfoResponse;
+import com.myvipass.auth.dto.ForgotPasswordRequest;
 import com.myvipass.auth.dto.LoginRequest;
 import com.myvipass.auth.dto.LoginResponse;
+import com.myvipass.auth.dto.ResetPasswordRequest;
 import com.myvipass.auth.dto.TokenResponse;
 import com.myvipass.auth.service.AccountSetupService;
 import com.myvipass.auth.service.AuthenticationService;
+import com.myvipass.auth.service.PasswordResetService;
 import com.myvipass.common.dto.ApiResponse;
 import com.myvipass.common.security.DomainContext;
 import com.myvipass.common.security.DomainContextHolder;
@@ -44,6 +47,7 @@ public class AuthController {
 
     private final AuthenticationService authenticationService;
     private final AccountSetupService accountSetupService;
+    private final PasswordResetService passwordResetService;
 
     /**
      * Authenticate user with email and password.
@@ -189,6 +193,47 @@ public class AuthController {
         
         return ResponseEntity.ok(ApiResponse.success(
             "Account setup completed successfully. You can now login."
+        ));
+    }
+
+    /**
+     * Request password reset.
+     * 
+     * <p>Public endpoint to request password reset. Sends email with reset link
+     * if account exists. Always returns success to prevent email enumeration.</p>
+     * 
+     * @param request email address
+     * @return success message
+     */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<Void>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        log.info("Forgot password request for email: {}", request.getEmail());
+        
+        passwordResetService.processForgotPassword(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "If an account exists with that email, you will receive password reset instructions."
+        ));
+    }
+
+    /**
+     * Reset password with token.
+     * 
+     * <p>Public endpoint to reset password using token from email.</p>
+     * 
+     * @param request reset password details
+     * @return success message
+     */
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+        log.info("Password reset request with token");
+        
+        passwordResetService.resetPassword(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Password reset successfully. You can now login with your new password."
         ));
     }
 }

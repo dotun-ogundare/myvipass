@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SetupPasswordPage } from './pages/SetupPasswordPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { SelectDomainPage } from './pages/SelectDomainPage'
 import { HomePage } from './pages/HomePage'
 import { DomainsPage } from './pages/DomainsPage'
@@ -39,6 +40,7 @@ function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/setup-password" element={<SetupPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               {/* Protected Routes - Require Authentication */}
               <Route

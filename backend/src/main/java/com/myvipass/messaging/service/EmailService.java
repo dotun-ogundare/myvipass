@@ -852,6 +852,119 @@ public class EmailService {
     }
 
     /**
+     * Send password reset email with token link.
+     * Note: Not async to ensure errors are caught and logged properly.
+     */
+    public void sendPasswordResetEmail(String email, String fullName, String resetUrl, String validityHours) {
+        log.info("Sending password reset email to: {}", email);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <style>
+                    body {
+                        font-family: Arial, sans-serif;
+                        line-height: 1.6;
+                        color: #333;
+                    }
+                    .container {
+                        max-width: 600px;
+                        margin: 0 auto;
+                        padding: 20px;
+                    }
+                    .header {
+                        background-color: #2196F3;
+                        color: white;
+                        padding: 20px;
+                        text-align: center;
+                        border-radius: 5px 5px 0 0;
+                    }
+                    .content {
+                        background-color: #f9f9f9;
+                        padding: 30px;
+                        border-radius: 0 0 5px 5px;
+                    }
+                    .button {
+                        display: inline-block;
+                        padding: 12px 30px;
+                        background-color: #2196F3;
+                        color: white;
+                        text-decoration: none;
+                        border-radius: 5px;
+                        margin: 20px 0;
+                        font-weight: bold;
+                    }
+                    .alert-box {
+                        background-color: #fff3cd;
+                        border-left: 4px solid #ffc107;
+                        padding: 15px;
+                        margin: 20px 0;
+                    }
+                    .footer {
+                        margin-top: 20px;
+                        text-align: center;
+                        color: #666;
+                        font-size: 12px;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h1>Password Reset Request</h1>
+                    </div>
+                    <div class="content">
+                        <p>Dear %s,</p>
+                        
+                        <p>We received a request to reset your ViPass account password.</p>
+                        
+                        <p>Click the button below to reset your password:</p>
+                        
+                        <div style="text-align: center;">
+                            <a href="%s" class="button">Reset Password</a>
+                        </div>
+                        
+                        <p>Or copy and paste this link into your browser:</p>
+                        <p style="word-break: break-all; color: #2196F3;">%s</p>
+                        
+                        <div class="alert-box">
+                            <strong>Important:</strong> This link will expire in %s hours for security reasons.
+                        </div>
+                        
+                        <p><strong>Security Tips:</strong></p>
+                        <ul>
+                            <li>If you didn't request this password reset, please ignore this email</li>
+                            <li>Never share this link with anyone</li>
+                            <li>ViPass will never ask for your password via email</li>
+                        </ul>
+                        
+                        <p>If you have any questions or concerns, please contact our support team.</p>
+                        
+                        <p>Best regards,<br/>
+                        The ViPass Team</p>
+                    </div>
+                    <div class="footer">
+                        <p>This is an automated message. Please do not reply to this email.</p>
+                    </div>
+                </div>
+            </body>
+            </html>
+            """,
+            fullName,
+            resetUrl,
+            resetUrl,
+            validityHours
+        );
+
+        sendHtmlEmail(
+            email,
+            "Reset Your Password - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
      * Send a simple plain text email.
      */
     @Async
