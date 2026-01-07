@@ -641,6 +641,117 @@ public class EmailService {
     }
 
     /**
+     * Send member removed notification email.
+     * 
+     * @param email recipient email
+     * @param fullName recipient full name
+     * @param domainName domain name
+     * @param domainType domain type
+     */
+    @Async
+    public void sendMemberRemovedNotification(String email, String fullName, String domainName, String domainType) {
+        log.info("Sending member removed notification to: {} for domain: {}", email, domainName);
+
+        // Convert domain type to customer-facing term
+        String domainTypeName = getDomainTypeName(domainType);
+        String domainTypeNameCapitalized = Character.toUpperCase(domainTypeName.charAt(0)) + domainTypeName.substring(1);
+        
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Membership Removed - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Access Control</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Membership Removed</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Hello <strong>%s</strong>,
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            We are writing to inform you that your membership to the following %s has been removed:
+                                        </p>
+                                        
+                                        <div style="background: linear-gradient(135deg, #ffe8e8 0%%, #ffcccc 100%%); border-left: 4px solid #d32f2f; padding: 20px; margin: 25px 0; border-radius: 4px;">
+                                            <p style="color: #333333; margin: 0; font-size: 18px; font-weight: 600;">%s</p>
+                                        </div>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            <strong>You no longer have access to this %s.</strong> All your permissions and access rights for this domain have been revoked effective immediately.
+                                        </p>
+                                        
+                                        <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #856404; margin: 0 0 10px 0; font-size: 14px;">
+                                                <strong>⚠️ Important:</strong>
+                                            </p>
+                                            <ul style="color: #856404; margin: 0; padding-left: 20px; font-size: 14px;">
+                                                <li>You can no longer log in to this %s</li>
+                                                <li>Any previously issued access credentials are now invalid</li>
+                                                <li>Your QR codes and visitor passes are no longer active</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            If you believe this is an error or have any questions, please contact the %s administrator.
+                                        </p>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 20px 30px; text-align: center; border-top: 1px solid #e0e0e0;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 12px;">
+                                            If you have concerns about this action, please contact your %s administrator.
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control System.
+                                        </p>
+                                        <p style="color: #999999; margin: 10px 0 0 0; font-size: 12px;">
+                                            © 2026 ViPass. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            domainTypeName,
+            domainName,
+            domainTypeName,
+            domainTypeName,
+            domainTypeName,
+            domainTypeName
+        );
+
+        sendHtmlEmail(
+            email,
+            String.format("Membership Removed from %s - ViPass", domainName),
+            htmlContent
+        );
+    }
+
+    /**
      * Send a simple plain text email.
      */
     @Async

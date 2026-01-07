@@ -49,6 +49,8 @@ import {
   ExpandLess,
   SwapHoriz,
   Info,
+  DeleteOutline,
+  WarningAmber as WarningAmberIcon,
 } from '@mui/icons-material'
 import { membershipService } from '../services/membershipService'
 import { accountService } from '../services/accountService'
@@ -77,6 +79,33 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
   const isDomainChiefAdmin = checkRole('DOMAIN_CHIEF_ADMIN')
   const isDomainAdmin = checkRole('DOMAIN_ADMIN')
+
+  // Fetch domain details and members
+  const { data: domainData } = useDomain(activeDomain?.domainId || 0)
+  const {
+    data: membersData,
+    isLoading: membersLoading,
+    error: membersError,
+    refetch: refetchMembers,
+  } = useMembershipsByDomain(activeDomain?.domainId || 0, page, size)
+
+  const domain = domainData?.data
+
+  // Check if domain is suspended
+  const isDomainSuspended = domain?.status === 'SUSPENDED'
+
+  // Helper function to get domain type name
+  const getDomainTypeName = () => {
+    if (!domain?.type) return 'domain'
+    switch (domain.type) {
+      case 'ESTATE':
+        return 'estate'
+      case 'EVENT_CENTER':
+        return 'event center'
+      default:
+        return 'organization'
+    }
+  }
 
   // Sorting state
   const [sortBy, setSortBy] = useState<string>('accountFullName')
@@ -119,6 +148,11 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [memberToToggle, setMemberToToggle] = useState<any>(null)
 
+  // Remove member confirmation dialog state
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
+  const [memberToRemove, setMemberToRemove] = useState<any>(null)
+  const [removeLoading, setRemoveLoading] = useState(false)
+
   // Profile edit dialog state
   const [profileDialogOpen, setProfileDialogOpen] = useState(false)
   const [profileFormData, setProfileFormData] = useState({
@@ -150,15 +184,6 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const [domainLogoFile, setDomainLogoFile] = useState<File | null>(null)
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
 
-  // Fetch domain details and members
-  const { data: domainData } = useDomain(activeDomain?.domainId || 0)
-  const {
-    data: membersData,
-    isLoading: membersLoading,
-    error: membersError,
-    refetch: refetchMembers,
-  } = useMembershipsByDomain(activeDomain?.domainId || 0, page, size)
-
   if (!activeDomain) {
     return (
       <Layout>
@@ -168,8 +193,6 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       </Layout>
     )
   }
-
-  const domain = domainData?.data
 
   const getStatusBadgeColor = (status: MembershipStatus) => {
     switch (status) {
@@ -341,6 +364,37 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       await performStatusToggle(memberToToggle)
       setConfirmDialogOpen(false)
       setMemberToToggle(null)
+    }
+  }
+
+  // Remove member handlers
+  const handleRemoveMember = (membership: any) => {
+    setMemberToRemove(membership)
+    setRemoveDialogOpen(true)
+  }
+
+  const handleConfirmRemove = async () => {
+    if (!memberToRemove) return
+
+    setRemoveLoading(true)
+    try {
+      await membershipService.removeMember(memberToRemove.id)
+      setSnackbarMessage(
+        'Member removed successfully and has been notified via email'
+      )
+      setSnackbarSeverity('success')
+      setSnackbarOpen(true)
+      setRemoveDialogOpen(false)
+      setMemberToRemove(null)
+      refetchMembers()
+    } catch (error: any) {
+      setSnackbarMessage(
+        error.response?.data?.message || 'Failed to remove member'
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    } finally {
+      setRemoveLoading(false)
     }
   }
 
@@ -629,6 +683,23 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   return (
     <Layout>
       <Box sx={{ p: 3 }}>
+        {/* Suspension Alert Banner */}
+        {isDomainSuspended && (
+          <Alert
+            severity="error"
+            sx={{ mb: 3 }}
+            icon={<WarningAmberIcon fontSize="large" />}
+          >
+            <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
+              This {getDomainTypeName()} has been suspended
+            </Typography>
+            <Typography variant="body2">
+              All operations are currently disabled. Please contact the super
+              administrator for assistance.
+            </Typography>
+          </Alert>
+        )}
+
         <Box
           sx={{
             display: 'flex',
@@ -718,30 +789,41 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                         {domain.name}
                         {/* Only domain chief admin can edit domain details */}
                         {isDomainChiefAdmin && (
-                          <IconButton
-                            size="small"
-                            onClick={() => {
-                              setEditDomainFormData({
-                                name: domain.name,
-                                address: domain.address,
-                                city: domain.city || '',
-                                state: domain.state || '',
-                                country: domain.country || '',
-                                contactEmail: domain.contactEmail,
-                                contactPhone: domain.phone || '',
-                                info: domain.info || '',
-                              })
-                              setDomainLogoFile(null)
-                              if (logoPreviewUrl) {
-                                URL.revokeObjectURL(logoPreviewUrl)
-                                setLogoPreviewUrl(null)
-                              }
-                              setEditDomainDialogOpen(true)
-                            }}
-                            sx={{ ml: 1 }}
+                          <Tooltip
+                            title={
+                              isDomainSuspended
+                                ? `${getDomainTypeName()} is suspended`
+                                : 'Edit Domain Details'
+                            }
                           >
-                            <Edit fontSize="small" />
-                          </IconButton>
+                            <span>
+                              <IconButton
+                                size="small"
+                                onClick={() => {
+                                  setEditDomainFormData({
+                                    name: domain.name,
+                                    address: domain.address,
+                                    city: domain.city || '',
+                                    state: domain.state || '',
+                                    country: domain.country || '',
+                                    contactEmail: domain.contactEmail,
+                                    contactPhone: domain.phone || '',
+                                    info: domain.info || '',
+                                  })
+                                  setDomainLogoFile(null)
+                                  if (logoPreviewUrl) {
+                                    URL.revokeObjectURL(logoPreviewUrl)
+                                    setLogoPreviewUrl(null)
+                                  }
+                                  setEditDomainDialogOpen(true)
+                                }}
+                                sx={{ ml: 1 }}
+                                disabled={isDomainSuspended}
+                              >
+                                <Edit fontSize="small" />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
                         )}
                       </Typography>
                       <Box
@@ -822,18 +904,27 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                           gap: 1,
                         }}
                       >
-                        <Tooltip title="Edit My Profile">
-                          <IconButton
-                            color="primary"
-                            onClick={handleOpenProfile}
-                            size="small"
-                            sx={{
-                              bgcolor: 'grey.100',
-                              '&:hover': { bgcolor: 'grey.200' },
-                            }}
-                          >
-                            <Edit fontSize="small" />
-                          </IconButton>
+                        <Tooltip
+                          title={
+                            isDomainSuspended
+                              ? `${getDomainTypeName()} is suspended`
+                              : 'Edit My Profile'
+                          }
+                        >
+                          <span>
+                            <IconButton
+                              color="primary"
+                              onClick={handleOpenProfile}
+                              size="small"
+                              disabled={isDomainSuspended}
+                              sx={{
+                                bgcolor: 'grey.100',
+                                '&:hover': { bgcolor: 'grey.200' },
+                              }}
+                            >
+                              <Edit fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                         <Tooltip title="Switch Domain">
                           <IconButton
@@ -995,6 +1086,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                 color="primary"
                 startIcon={<Add />}
                 onClick={() => setAddMemberDialogOpen(true)}
+                disabled={isDomainSuspended}
               >
                 Add Member
               </Button>
@@ -1175,12 +1267,16 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                             {/* Domain admin cannot manage other domain admins */}
                             {(() => {
                               const canManage =
-                                isDomainChiefAdmin || !isMemberAdmin(membership)
+                                !isDomainSuspended &&
+                                (isDomainChiefAdmin ||
+                                  !isMemberAdmin(membership))
                               return (
                                 <>
                                   <Tooltip
                                     title={
-                                      !canManage
+                                      isDomainSuspended
+                                        ? `${getDomainTypeName()} is suspended`
+                                        : !canManage
                                         ? 'Cannot manage other admins'
                                         : membership.status ===
                                           MembershipStatus.ACTIVE
@@ -1213,7 +1309,9 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                                   </Tooltip>
                                   <Tooltip
                                     title={
-                                      !canManage
+                                      isDomainSuspended
+                                        ? `${getDomainTypeName()} is suspended`
+                                        : !canManage
                                         ? 'Cannot edit other admins'
                                         : 'Edit Member'
                                     }
@@ -1231,17 +1329,50 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                                       </IconButton>
                                     </span>
                                   </Tooltip>
-                                  <Tooltip title="View Details">
-                                    <IconButton
-                                      size="small"
-                                      onClick={() =>
-                                        handleViewMember(membership)
-                                      }
-                                      color="info"
-                                    >
-                                      <Visibility />
-                                    </IconButton>
+                                  <Tooltip
+                                    title={
+                                      isDomainSuspended
+                                        ? `${getDomainTypeName()} is suspended`
+                                        : 'View Details'
+                                    }
+                                  >
+                                    <span>
+                                      <IconButton
+                                        size="small"
+                                        onClick={() =>
+                                          handleViewMember(membership)
+                                        }
+                                        color="info"
+                                        disabled={isDomainSuspended}
+                                      >
+                                        <Visibility />
+                                      </IconButton>
+                                    </span>
                                   </Tooltip>
+                                  {isDomainChiefAdmin && (
+                                    <Tooltip
+                                      title={
+                                        isDomainSuspended
+                                          ? `${getDomainTypeName()} is suspended`
+                                          : !canManage
+                                          ? 'Cannot remove other admins'
+                                          : 'Remove Member'
+                                      }
+                                    >
+                                      <span>
+                                        <IconButton
+                                          size="small"
+                                          onClick={() =>
+                                            handleRemoveMember(membership)
+                                          }
+                                          color="error"
+                                          disabled={!canManage}
+                                        >
+                                          <DeleteOutline />
+                                        </IconButton>
+                                      </span>
+                                    </Tooltip>
+                                  )}
                                 </>
                               )
                             })()}
@@ -1264,7 +1395,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                 }}
               >
                 <Button
-                  disabled={page === 0}
+                  disabled={isDomainSuspended || page === 0}
                   onClick={() => setPage((p) => p - 1)}
                 >
                   Previous
@@ -1273,7 +1404,9 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   Page {page + 1} of {membersData.data.totalPages}
                 </Typography>
                 <Button
-                  disabled={page >= membersData.data.totalPages - 1}
+                  disabled={
+                    isDomainSuspended || page >= membersData.data.totalPages - 1
+                  }
                   onClick={() => setPage((p) => p + 1)}
                 >
                   Next
@@ -1832,6 +1965,61 @@ export const DomainChiefAdminDashboard: React.FC = () => {
               variant="contained"
             >
               Confirm Suspension
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Confirmation Dialog for Remove Member */}
+        <Dialog
+          open={removeDialogOpen}
+          onClose={() => !removeLoading && setRemoveDialogOpen(false)}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle sx={{ color: 'error.main' }}>
+            Remove Member from {domain?.name || activeDomain?.domainName}
+          </DialogTitle>
+          <DialogContent>
+            <Alert severity="warning" sx={{ mb: 2, mt: 2 }}>
+              <Typography variant="body2" fontWeight={600}>
+                This action cannot be undone!
+              </Typography>
+            </Alert>
+            <Typography sx={{ mb: 2 }}>
+              Are you sure you want to permanently remove{' '}
+              <strong>{memberToRemove?.accountFullName}</strong> from{' '}
+              <strong>{domain?.name || activeDomain?.domainName}</strong>?
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              The member will:
+            </Typography>
+            <Box component="ul" sx={{ mt: 1, pl: 2 }}>
+              <Typography component="li" variant="body2" color="text.secondary">
+                Be immediately disconnected from{' '}
+                {domain?.name || activeDomain?.domainName}
+              </Typography>
+              <Typography component="li" variant="body2" color="text.secondary">
+                Receive an email notification about the removal
+              </Typography>
+              <Typography component="li" variant="body2" color="text.secondary">
+                Lose all access rights and permissions
+              </Typography>
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button
+              onClick={() => setRemoveDialogOpen(false)}
+              disabled={removeLoading}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmRemove}
+              color="error"
+              variant="contained"
+              disabled={removeLoading}
+            >
+              {removeLoading ? 'Removing...' : 'Remove Member'}
             </Button>
           </DialogActions>
         </Dialog>

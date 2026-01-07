@@ -151,6 +151,21 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(DomainSuspendedException.class)
+    public ResponseEntity<ErrorResponse> handleDomainSuspendedException(DomainSuspendedException ex) {
+        log.warn("Domain suspended: {}", ex.getMessage());
+        
+        ErrorResponse response = ErrorResponse.builder()
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
+            .status(HttpStatus.FORBIDDEN.value())
+            .error("Domain Suspended")
+            .message(ex.getMessage())
+            .errorCode("DOMAIN_SUSPENDED")
+            .build();
+            
+        return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex) {
         log.error("Unexpected error occurred", ex);

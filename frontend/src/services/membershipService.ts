@@ -116,6 +116,14 @@ export const membershipService = {
     return response.data
   },
 
+  // Remove member from domain
+  async removeMember(membershipId: number): Promise<ApiResponse<void>> {
+    const response = await apiClient.delete<ApiResponse<void>>(
+      `/memberships/${membershipId}`
+    )
+    return response.data
+  },
+
   // Update membership profile
   async updateMembershipProfile(
     membershipId: number,

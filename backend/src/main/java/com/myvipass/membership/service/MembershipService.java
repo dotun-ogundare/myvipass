@@ -26,6 +26,7 @@ import com.myvipass.membership.repository.DomainMembershipRepository;
 import com.myvipass.membership.repository.DomainRoleRepository;
 import com.myvipass.membership.repository.DomainUserProfileRepository;
 import com.myvipass.messaging.service.EmailService;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,6 +62,7 @@ public class MembershipService {
     private final EmailService emailService;
     private final MembershipMapper membershipMapper;
     private final DomainUserProfileMapper profileMapper;
+    private final EntityManager entityManager;
 
     @Value("${app.setup.base-url:http://localhost:5173/setup-password}")
     private String setupBaseUrl;
@@ -354,6 +356,79 @@ public class MembershipService {
         membershipRepository.save(membership);
 
         log.info("Membership revoked successfully: {}", membershipId);
+    }
+
+    /**
+     * Remove a member from a domain completely.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can remove members.</p>
+     * <p>This action permanently deletes the membership and associated data,
+     * and immediately notifies the member via email.</p>
+     * 
+     * <p><b>Important:</b> This only removes the member from THIS specific domain.
+     * The account itself and any memberships the account has in other domains 
+     * are NOT affected. Only the DomainMembership, DomainRoles, and DomainUserProfile 
+     * for this specific membership are deleted.</p>
+     * 
+     * @param membershipId membership ID
+     * @throws ResourceNotFoundException if membership not found
+     */
+    @Transactional
+    public void removeMember(Long membershipId) {
+        log.info("Removing member: membershipId={}", membershipId);
+
+        // Load membership with full details to get member information for notification
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Get member information for notification before deletion
+        String memberEmail = membership.getAccount().getEmail();
+        String memberFullName = membership.getAccount().getFullName() != null 
+                ? membership.getAccount().getFullName() 
+                : memberEmail;
+        String domainName = membership.getDomain().getName();
+        String domainType = membership.getDomain().getType() != null 
+                ? membership.getDomain().getType().name() 
+                : "ORGANIZATION";
+
+        // Prevent removing the chief admin
+        boolean isChiefAdmin = membership.getRoles().stream()
+                .anyMatch(role -> role.getRole() == Role.DOMAIN_CHIEF_ADMIN);
+        
+        if (isChiefAdmin) {
+            throw new ValidationException("Cannot remove the Chief Administrator. Please assign a new Chief Administrator first.");
+        }
+
+        // Detach the entity from persistence context to prevent Hibernate from tracking it
+        entityManager.detach(membership);
+        log.info("Detached membership from persistence context");
+
+        // Delete associated data using repository methods (execute as native queries)
+        // Delete user profile if exists
+        profileRepository.deleteByMembershipId(membershipId);
+        log.info("Deleted user profile for membership: {}", membershipId);
+
+        // Delete all roles for this membership
+        roleRepository.deleteByMembershipId(membershipId);
+        log.info("Deleted roles for membership: {}", membershipId);
+
+        // Delete the membership itself
+        membershipRepository.deleteById(membershipId);
+        log.info("Member removed successfully: membershipId={}, email={}", membershipId, memberEmail);
+
+        // Send notification email to the removed member
+        try {
+            emailService.sendMemberRemovedNotification(
+                memberEmail,
+                memberFullName,
+                domainName,
+                domainType
+            );
+            log.info("Member removal notification sent to: {}", memberEmail);
+        } catch (Exception e) {
+            log.error("Failed to send member removal notification to: {}", memberEmail, e);
+            // Don't fail the removal if email fails
+        }
     }
 
     /**

@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
  *   <li>POST /api/v1/memberships/{id}/suspend - Suspend membership (DOMAIN_CHIEF_ADMIN or above)</li>
  *   <li>POST /api/v1/memberships/{id}/activate - Activate membership (DOMAIN_CHIEF_ADMIN or above)</li>
  *   <li>POST /api/v1/memberships/{id}/revoke - Revoke membership (DOMAIN_CHIEF_ADMIN or above)</li>
+ *   <li>DELETE /api/v1/memberships/{id} - Remove member from domain (DOMAIN_CHIEF_ADMIN or above)</li>
  *   <li>PUT /api/v1/memberships/{id}/profile - Create/update profile (DOMAIN_CHIEF_ADMIN or above)</li>
  *   <li>GET /api/v1/memberships/{id}/profile - Get profile (DOMAIN_CHIEF_ADMIN or above)</li>
  * </ul>
@@ -246,6 +247,25 @@ public class MembershipController {
         membershipService.revokeMembership(membershipId);
         
         return ResponseEntity.ok(ApiResponse.success("Membership revoked successfully."));
+    }
+
+    /**
+     * Remove a member from a domain completely.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can remove members.</p>
+     * <p>This action permanently deletes the membership and notifies the member.</p>
+     * 
+     * @param membershipId membership ID
+     * @return success message
+     */
+    @RequiresDomainChiefAdmin
+    @DeleteMapping("/{membershipId}")
+    public ResponseEntity<ApiResponse<Void>> removeMember(@PathVariable Long membershipId) {
+        log.info("Remove member request for ID: {}", membershipId);
+        
+        membershipService.removeMember(membershipId);
+        
+        return ResponseEntity.ok(ApiResponse.success("Member removed successfully and has been notified."));
     }
 
     /**

@@ -137,3 +137,16 @@ export const useRevokeMembership = () => {
     },
   })
 }
+
+export const useRemoveMember = () => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (membershipId: number) =>
+      membershipService.removeMember(membershipId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['memberships'] })
+      queryClient.invalidateQueries({ queryKey: ['domains'] })
+    },
+  })
+}
