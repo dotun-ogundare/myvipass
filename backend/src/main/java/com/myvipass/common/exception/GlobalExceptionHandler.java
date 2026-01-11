@@ -166,6 +166,35 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.FORBIDDEN);
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalStateException(IllegalStateException ex) {
+        log.warn("Illegal state: {}", ex.getMessage());
+        
+        // Special handling for already-setup accounts
+        if ("ACCOUNT_ALREADY_SETUP".equals(ex.getMessage())) {
+            ErrorResponse response = ErrorResponse.builder()
+                .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
+                .status(HttpStatus.CONFLICT.value())
+                .error("Account Already Set Up")
+                .message("Your account has already been set up. Please proceed to the login page.")
+                .errorCode("ACCOUNT_ALREADY_SETUP")
+                .build();
+                
+            return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+        }
+        
+        // Default handling for other illegal states
+        ErrorResponse response = ErrorResponse.builder()
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
+            .status(HttpStatus.BAD_REQUEST.value())
+            .error("Bad Request")
+            .message(ex.getMessage())
+            .errorCode("ILLEGAL_STATE")
+            .build();
+            
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex) {
         log.error("Unexpected error occurred", ex);

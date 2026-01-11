@@ -163,8 +163,11 @@ public class EmailService {
      * Send notification to existing admin about new domain assignment.
      */
     @Async
-    public void sendExistingAdminDomainNotification(String email, String fullName, String domainName) {
+    public void sendExistingAdminDomainNotification(String email, String fullName, String domainName, String domainType) {
         log.info("Sending domain assignment notification to existing admin: {} for domain: {}", email, domainName);
+
+        // Convert domain type to customer-facing term
+        String domainTypeName = getDomainTypeName(domainType);
 
         String htmlContent = String.format("""
             <!DOCTYPE html>
@@ -196,7 +199,7 @@ public class EmailService {
                                         </p>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
-                                            You have been added as the <strong style="color: #667eea;">Chief Administrator</strong> for the organization:
+                                            You have been added as the <strong style="color: #667eea;">Chief Administrator</strong> for the %s:
                                         </p>
                                         
                                         <div style="background: linear-gradient(135deg, #f5f7fa 0%%, #c3cfe2 100%%); border-left: 4px solid #667eea; padding: 20px; margin: 25px 0; border-radius: 4px;">
@@ -260,6 +263,7 @@ public class EmailService {
             </html>
             """,
             fullName,
+            domainTypeName,
             domainName
         );
 

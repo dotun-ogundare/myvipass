@@ -133,7 +133,8 @@ public class DomainOnboardingService {
                 emailService.sendExistingAdminDomainNotification(
                         request.getAdminEmail(),
                         account.getFullName(),
-                        savedDomain.getName()
+                        savedDomain.getName(),
+                        savedDomain.getType() != null ? savedDomain.getType().name() : "ORGANIZATION"
                 );
                 log.info("Domain assignment notification email sent to: {}", request.getAdminEmail());
             } catch (Exception e) {

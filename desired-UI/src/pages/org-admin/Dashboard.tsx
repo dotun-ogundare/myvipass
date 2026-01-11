@@ -878,13 +878,28 @@ export default function OrgAdminDashboard() {
                             )}
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Edit User">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleEditClick(usr)}
-                          >
-                            <EditOutlined fontSize="small" />
-                          </IconButton>
+                        <Tooltip
+                          title={
+                            user?.role === UserRole.ORG_ADMIN &&
+                            (usr.role === UserRole.ORG_ADMIN ||
+                              usr.role === UserRole.ORG_CHIEF_ADMIN)
+                              ? 'Cannot edit other admins'
+                              : 'Edit User'
+                          }
+                        >
+                          <span>
+                            <IconButton
+                              size="small"
+                              onClick={() => handleEditClick(usr)}
+                              disabled={
+                                user?.role === UserRole.ORG_ADMIN &&
+                                (usr.role === UserRole.ORG_ADMIN ||
+                                  usr.role === UserRole.ORG_CHIEF_ADMIN)
+                              }
+                            >
+                              <EditOutlined fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                         <Tooltip title="View Details">
                           <IconButton

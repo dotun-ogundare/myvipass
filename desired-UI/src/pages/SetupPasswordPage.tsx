@@ -42,6 +42,7 @@ export default function SetupPasswordPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [validToken, setValidToken] = useState(false)
+  const [accountAlreadySetup, setAccountAlreadySetup] = useState(false)
 
   useEffect(() => {
     const tokenParam = searchParams.get('token')
@@ -62,7 +63,12 @@ export default function SetupPasswordPage() {
       setDomainName(response.domainName)
       setValidToken(true)
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid or expired token')
+      // Check if the error is because the account is already set up
+      if (err.response?.data?.errorCode === 'ACCOUNT_ALREADY_SETUP') {
+        setAccountAlreadySetup(true)
+      } else {
+        setError(err.response?.data?.message || 'Invalid or expired token')
+      }
       setValidToken(false)
     } finally {
       setVerifying(false)
@@ -124,7 +130,13 @@ export default function SetupPasswordPage() {
           navigate('/')
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to setup password')
+      // Check if the error is because the account is already set up
+      if (err.response?.data?.errorCode === 'ACCOUNT_ALREADY_SETUP') {
+        setAccountAlreadySetup(true)
+        setValidToken(false)
+      } else {
+        setError(err.response?.data?.message || 'Failed to setup password')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -172,6 +184,45 @@ export default function SetupPasswordPage() {
   }
 
   if (!validToken) {
+    // Special case: Account already set up
+    if (accountAlreadySetup) {
+      return (
+        <Box
+          sx={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          }}
+        >
+          <Card sx={{ maxWidth: 500, width: '100%', m: 2 }}>
+            <CardContent sx={{ textAlign: 'center', py: 6 }}>
+              <CheckCircleOutlined
+                sx={{ fontSize: 64, color: 'success.main', mb: 2 }}
+              />
+              <Typography variant="h5" gutterBottom>
+                Account Already Set Up
+              </Typography>
+              <Alert severity="info" sx={{ mt: 2, textAlign: 'left' }}>
+                Your account has already been set up successfully. Please
+                proceed to the login page to access your account.
+              </Alert>
+              <Button
+                variant="contained"
+                onClick={() => navigate('/login')}
+                sx={{ mt: 3, textTransform: 'none' }}
+                size="large"
+              >
+                Go to Login
+              </Button>
+            </CardContent>
+          </Card>
+        </Box>
+      )
+    }
+
+    // General error case
     return (
       <Box
         sx={{

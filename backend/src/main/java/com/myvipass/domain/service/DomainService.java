@@ -599,7 +599,8 @@ public class DomainService {
                 emailService.sendExistingAdminDomainNotification(
                         newChiefAdminEmail,
                         fullName,
-                        domain.getName()
+                        domain.getName(),
+                        domain.getType() != null ? domain.getType().name() : "ORGANIZATION"
                 );
                 log.info("Role assignment notification sent to existing chief admin: {}", newChiefAdminEmail);
             } catch (Exception e) {

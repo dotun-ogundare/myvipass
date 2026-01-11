@@ -3,6 +3,7 @@ import { Layout } from '../components/Layout'
 import { useAuth } from '../contexts/AuthContext'
 import { DomainsPage } from './DomainsPage'
 import { DomainChiefAdminDashboard } from './DomainChiefAdminDashboard'
+import { DomainUserDashboard } from './DomainUserDashboard'
 import { getRoleDisplayName } from '../utils/roleDisplayUtils'
 
 export const HomePage: React.FC = () => {
@@ -35,9 +36,15 @@ export const HomePage: React.FC = () => {
   const roles = activeDomain?.roles || ''
   const isDomainChiefAdmin = roles.includes('DOMAIN_CHIEF_ADMIN')
   const isDomainAdmin = roles.includes('DOMAIN_ADMIN')
+  const isDomainUser = roles.includes('DOMAIN_USER')
 
   if ((isDomainChiefAdmin || isDomainAdmin) && activeDomain) {
     return <DomainChiefAdminDashboard />
+  }
+
+  // Domain user sees their user dashboard
+  if (isDomainUser && activeDomain) {
+    return <DomainUserDashboard />
   }
 
   return (

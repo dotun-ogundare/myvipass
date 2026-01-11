@@ -71,6 +71,7 @@ export const SetupPasswordPage = () => {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [accountAlreadySetup, setAccountAlreadySetup] = useState(false)
 
   useEffect(() => {
     const tokenParam = searchParams.get('token')
@@ -116,10 +117,15 @@ export const SetupPasswordPage = () => {
 
       setError('')
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          'Failed to load domain information. The setup link may be invalid or expired.'
-      )
+      // Check if the error is because the account is already set up
+      if (err.response?.data?.errorCode === 'ACCOUNT_ALREADY_SETUP') {
+        setAccountAlreadySetup(true)
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Failed to load domain information. The setup link may be invalid or expired.'
+        )
+      }
     } finally {
       setLoadingDomainInfo(false)
     }
@@ -223,10 +229,15 @@ export const SetupPasswordPage = () => {
         navigate('/login')
       }, 2000)
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-          'Failed to complete setup. The token may be invalid or expired.'
-      )
+      // Check if the error is because the account is already set up
+      if (err.response?.data?.errorCode === 'ACCOUNT_ALREADY_SETUP') {
+        setAccountAlreadySetup(true)
+      } else {
+        setError(
+          err.response?.data?.message ||
+            'Failed to complete setup. The token may be invalid or expired.'
+        )
+      }
       setSubmitting(false)
     }
   }
@@ -267,6 +278,64 @@ export const SetupPasswordPage = () => {
             <Typography variant="h6" color="text.secondary">
               Loading domain information...
             </Typography>
+          </Paper>
+        </Box>
+      </Container>
+    )
+  }
+
+  // Account already setup state
+  if (accountAlreadySetup) {
+    return (
+      <Container maxWidth="sm">
+        <Box
+          sx={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Paper
+            elevation={3}
+            sx={{ p: 4, width: '100%', textAlign: 'center' }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                mb: 2,
+              }}
+            >
+              <Box
+                sx={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+                  bgcolor: 'success.light',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <CheckCircle sx={{ fontSize: 32, color: 'success.main' }} />
+              </Box>
+            </Box>
+            <Typography variant="h5" gutterBottom fontWeight="bold">
+              Account Already Set Up
+            </Typography>
+            <Typography color="text.secondary" paragraph>
+              Your account has already been set up successfully. Please proceed
+              to the login page to access your account.
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={() => navigate('/login')}
+              sx={{ mt: 2 }}
+              fullWidth
+            >
+              Go to Login
+            </Button>
           </Paper>
         </Box>
       </Container>

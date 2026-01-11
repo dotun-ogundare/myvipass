@@ -53,7 +53,8 @@ public class AccountSetupService {
                 .orElseThrow(() -> new IllegalArgumentException("Invalid setup token"));
 
         if (setupToken.isUsed()) {
-            throw new IllegalArgumentException("Setup token has already been used");
+            log.info("Setup token has already been used - account already set up");
+            throw new IllegalStateException("ACCOUNT_ALREADY_SETUP");
         }
 
         if (setupToken.isExpired()) {
@@ -96,7 +97,8 @@ public class AccountSetupService {
                 .orElseThrow(() -> new IllegalArgumentException("Invalid setup token"));
 
         if (setupToken.isUsed()) {
-            throw new IllegalArgumentException("Setup token has already been used");
+            log.info("Setup token has already been used - account already set up");
+            throw new IllegalStateException("ACCOUNT_ALREADY_SETUP");
         }
 
         if (setupToken.isExpired()) {

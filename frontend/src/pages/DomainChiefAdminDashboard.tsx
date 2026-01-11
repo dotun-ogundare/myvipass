@@ -1763,18 +1763,38 @@ export const DomainChiefAdminDashboard: React.FC = () => {
             )}
           </DialogContent>
           <DialogActions sx={{ p: 2.5, gap: 1 }}>
-            <Button
-              onClick={() => {
-                setViewMemberDialogOpen(false)
-                if (selectedMember) {
-                  handleEditMember(selectedMember)
-                }
-              }}
-              variant="outlined"
-              startIcon={<Edit />}
+            <Tooltip
+              title={
+                isDomainSuspended
+                  ? `${getDomainTypeName()} is suspended`
+                  : selectedMember &&
+                    !isDomainChiefAdmin &&
+                    isMemberAdmin(selectedMember)
+                  ? 'Cannot edit other admins'
+                  : ''
+              }
             >
-              Edit Member
-            </Button>
+              <span>
+                <Button
+                  onClick={() => {
+                    setViewMemberDialogOpen(false)
+                    if (selectedMember) {
+                      handleEditMember(selectedMember)
+                    }
+                  }}
+                  variant="outlined"
+                  startIcon={<Edit />}
+                  disabled={
+                    isDomainSuspended ||
+                    (selectedMember &&
+                      !isDomainChiefAdmin &&
+                      isMemberAdmin(selectedMember))
+                  }
+                >
+                  Edit Member
+                </Button>
+              </span>
+            </Tooltip>
             <Button
               onClick={() => setViewMemberDialogOpen(false)}
               variant="contained"

@@ -589,6 +589,7 @@ public class MembershipService {
         // Prepare role display string
         String roleDisplay = memberRole.name()
                 .replace("ROLE_DOMAIN_", "")
+                .replace("DOMAIN_", "")  // Remove "DOMAIN_" prefix from role names
                 .replace("_", " ")
                 .toLowerCase();
         roleDisplay = Character.toUpperCase(roleDisplay.charAt(0)) + roleDisplay.substring(1);
