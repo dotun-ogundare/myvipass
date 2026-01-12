@@ -42,7 +42,6 @@ import {
   ToggleOn,
   ToggleOff,
   Refresh,
-  Person,
   Event,
   People,
   Business,
@@ -63,10 +62,10 @@ import { DomainStatus, type Domain } from '../types'
 import { PageLoader } from '../components/Loaders'
 import OnboardDomainDialog from '../components/OnboardDomainDialog'
 import { domainService } from '../services/domainService'
-import { useAuth } from '../contexts/AuthContext'
+// import { useAuth } from '../contexts/AuthContext'
 
 export function DomainsPage() {
-  const { activeDomain, isSuperAdmin } = useAuth()
+  // const { activeDomain, isSuperAdmin } = useAuth()
   const [onboardDialogOpen, setOnboardDialogOpen] = useState(false)
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null)
   const [selectedDomainType, setSelectedDomainType] = useState<string>('')

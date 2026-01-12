@@ -80,7 +80,7 @@ export const DomainDetailPage: React.FC = () => {
     <Layout>
       <div className="page-header">
         <div>
-          <h1 className="page-title">{domain.domainName}</h1>
+          <h1 className="page-title">{domain.name}</h1>
           <span className={`badge ${getStatusBadgeClass(domain.status)}`}>
             {domain.status}
           </span>
@@ -158,7 +158,7 @@ export const DomainDetailPage: React.FC = () => {
           <p
             style={{ fontSize: '1.25rem', fontWeight: '600', color: '#1e293b' }}
           >
-            {domain.domainType}
+            {domain.type}
           </p>
         </div>
       </div>

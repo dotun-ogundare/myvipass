@@ -337,9 +337,7 @@ export default function OnboardDomainDialog({
           : formData.type === 'ORGANIZATION'
           ? 'Organization'
           : 'Event'
-      setSuccess(
-        `${label} "${response.data.domainName}" onboarded successfully!`
-      )
+      setSuccess(`${label} "${response.data.name}" onboarded successfully!`)
 
       // Reset form after 2 seconds and close
       setTimeout(() => {

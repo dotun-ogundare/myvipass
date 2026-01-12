@@ -60,6 +60,8 @@ app:
     url: ${FRONTEND_URL:http://localhost:5173}
   password-reset:
     token-validity-hours: 24
+  security:
+    qr-secret: ${QR_SIGNATURE_SECRET:vipass-qr-signature-secret-change-in-production}
 
 server:
   port: 8080
@@ -88,6 +90,7 @@ vipass:
       secret-key: ${JWT_SECRET_KEY:vipass-super-secret-key-change-this-in-production-minimum-256-bits}
       expiration-ms: 86400000 # 24 hours
       refresh-expiration-ms: 604800000 # 7 days
+    qr-secret: ${QR_SIGNATURE_SECRET:vipass-qr-signature-secret-change-in-production}
 
   qr:
     signature-secret: ${QR_SIGNATURE_SECRET:vipass-qr-signature-secret-change-in-production}
@@ -100,6 +103,10 @@ vipass:
     upload-dir: ${FILE_UPLOAD_DIR:uploads/logos}
     max-file-size: 2MB
     allowed-extensions: jpg,jpeg,png,gif
+
+  setup:
+    base-url: ${SETUP_BASE_URL:http://localhost:5173/setup-password}
+    token-validity-hours: 48
 
   domain:
     onboarding:

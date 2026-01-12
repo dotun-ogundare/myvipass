@@ -969,6 +969,662 @@ public class EmailService {
     }
 
     /**
+     * Send appointment notification to visitor with QR code.
+     * This version accepts all data as parameters to avoid Hibernate lazy loading issues.
+     */
+    @Async
+    public void sendAppointmentNotificationWithData(
+            String visitorEmail,
+            String visitorName,
+            String hostName,
+            String domainName,
+            java.time.LocalDateTime appointmentStart,
+            java.time.LocalDateTime appointmentEnd,
+            String purpose,
+            String visitorNote,
+            Boolean useSmsCode,
+            String smsCode,
+            String identityMeans,
+            byte[] qrCodeImage) {
+        
+        log.info("Sending appointment notification to: {} for domain: {}", visitorEmail, domainName);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Visitor Appointment - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #10b981 0%%, #059669 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Visitor Appointment</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Hello %s!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            You have been invited to visit <strong style="color: #10b981;">%s</strong>.
+                                        </p>
+                                        
+                                        <!-- Appointment Details -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f9fafb; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h3 style="color: #10b981; margin: 0 0 15px 0; font-size: 18px;">Appointment Details</h3>
+                                                    
+                                                    <table width="100%%" cellpadding="5" cellspacing="0">
+                                                        <tr>
+                                                            <td style="color: #666666; font-size: 14px; padding: 5px 0;"><strong>Host:</strong></td>
+                                                            <td style="color: #333333; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #666666; font-size: 14px; padding: 5px 0;"><strong>Date:</strong></td>
+                                                            <td style="color: #333333; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #666666; font-size: 14px; padding: 5px 0;"><strong>Time:</strong></td>
+                                                            <td style="color: #333333; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        %s
+                                                        %s
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- QR Code Section -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 30px 0;">
+                                                    <h3 style="color: #333333; margin: 0 0 15px 0; font-size: 18px;">Your Access QR Code</h3>
+                                                    <p style="color: #666666; font-size: 14px; margin: 0 0 20px 0;">Present this QR code at security for entry</p>
+                                                    <img src="cid:qrcode" alt="QR Code" style="width: 250px; height: 250px; border: 2px solid #e5e7eb; border-radius: 8px;" />
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        %s
+                                        
+                                        <!-- Important Notes -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #92400e; margin: 0 0 10px 0; font-size: 16px;">Important Information</h4>
+                                                    <ul style="color: #78350f; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8;">
+                                                        <li>Please arrive on time for your appointment</li>
+                                                        <li>Have your QR code ready for security verification</li>
+                                                        %s
+                                                        <li>This appointment is valid only for the specified time period</li>
+                                                    </ul>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            If you have any questions, please contact your host <strong>%s</strong>.
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 10px 0 0 0; font-size: 14px;">
+                                            Best regards,<br/>
+                                            <strong>The ViPass Team</strong>
+                                        </p>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f9fafb; padding: 20px 30px; text-align: center; border-top: 1px solid #e5e7eb;">
+                                        <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control.<br/>
+                                            Your most trusted access management solution.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            visitorName,
+            domainName,
+            hostName,
+            appointmentStart.toLocalDate().toString(),
+            appointmentStart.toLocalTime() + " - " + appointmentEnd.toLocalTime(),
+            purpose != null ? 
+                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", purpose) : "",
+            visitorNote != null ? 
+                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Note:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", visitorNote) : "",
+            Boolean.TRUE.equals(useSmsCode) ? 
+                String.format("<table width=\"100%%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color: #eff6ff; border-radius: 6px; margin: 20px 0;\"><tr><td style=\"padding: 20px; text-align: center;\"><p style=\"color: #666666; font-size: 14px; margin: 0 0 10px 0;\">Alternative Access Code (SMS)</p><h2 style=\"color: #2563eb; margin: 0; font-size: 32px; letter-spacing: 8px; font-family: monospace;\">%s</h2></td></tr></table>", smsCode) : "",
+            identityMeans != null ? 
+                String.format("<li>Please bring your %s for identification</li>", identityMeans) : "",
+            hostName
+        );
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(visitorEmail);
+            helper.setSubject(String.format("Visitor Appointment at %s - %s", domainName, 
+                appointmentStart.toLocalDate()));
+            helper.setFrom("myvipass@smaragd.team");
+            helper.setText(htmlContent, true);
+
+            // Attach QR code image
+            helper.addInline("qrcode", new org.springframework.core.io.ByteArrayResource(qrCodeImage), "image/png");
+
+            mailSender.send(message);
+            log.info("Appointment notification sent successfully to: {}", visitorEmail);
+
+        } catch (MessagingException e) {
+            log.error("Failed to send appointment notification to: {}", visitorEmail, e);
+            throw new RuntimeException("Failed to send appointment notification", e);
+        }
+    }
+
+    /**
+     * Send appointment notification to visitor with QR code.
+     * @deprecated Use sendAppointmentNotificationWithData instead to avoid lazy loading issues
+     */
+    @Deprecated
+    @Async
+    public void sendAppointmentNotification(
+            com.myvipass.appointment.entity.Appointment appointment, 
+            byte[] qrCodeImage) {
+        
+        String visitorEmail = appointment.getVisitor().getEmail();
+        String visitorName = appointment.getVisitor().getFullName();
+        String hostName = appointment.getHost().getAccount().getFullName();
+        String domainName = appointment.getHost().getDomain().getName();
+        
+        log.info("Sending appointment notification to: {} for domain: {}", visitorEmail, domainName);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Visitor Appointment - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #10b981 0%%, #059669 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Visitor Appointment</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Hello %s!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            You have been invited to visit <strong style="color: #10b981;">%s</strong>.
+                                        </p>
+                                        
+                                        <!-- Appointment Details -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f9fafb; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h3 style="color: #10b981; margin: 0 0 15px 0; font-size: 18px;">Appointment Details</h3>
+                                                    
+                                                    <table width="100%%" cellpadding="5" cellspacing="0">
+                                                        <tr>
+                                                            <td style="color: #666666; font-size: 14px; padding: 5px 0;"><strong>Host:</strong></td>
+                                                            <td style="color: #333333; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #666666; font-size: 14px; padding: 5px 0;"><strong>Date:</strong></td>
+                                                            <td style="color: #333333; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #666666; font-size: 14px; padding: 5px 0;"><strong>Time:</strong></td>
+                                                            <td style="color: #333333; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        %s
+                                                        %s
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- QR Code Section -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 30px 0;">
+                                                    <h3 style="color: #333333; margin: 0 0 15px 0; font-size: 18px;">Your Access QR Code</h3>
+                                                    <p style="color: #666666; font-size: 14px; margin: 0 0 20px 0;">Present this QR code at security for entry</p>
+                                                    <img src="cid:qrcode" alt="QR Code" style="width: 250px; height: 250px; border: 2px solid #e5e7eb; border-radius: 8px;" />
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        %s
+                                        
+                                        <!-- Important Notes -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #92400e; margin: 0 0 10px 0; font-size: 16px;">Important Information</h4>
+                                                    <ul style="color: #78350f; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8;">
+                                                        <li>Please arrive on time for your appointment</li>
+                                                        <li>Have your QR code ready for security verification</li>
+                                                        %s
+                                                        <li>This appointment is valid only for the specified time period</li>
+                                                    </ul>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            If you have any questions, please contact your host <strong>%s</strong>.
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 10px 0 0 0; font-size: 14px;">
+                                            Best regards,<br/>
+                                            <strong>The ViPass Team</strong>
+                                        </p>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f9fafb; padding: 20px 30px; text-align: center; border-top: 1px solid #e5e7eb;">
+                                        <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control.<br/>
+                                            Your most trusted access management solution.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            visitorName,
+            domainName,
+            hostName,
+            appointment.getAppointmentStart().toLocalDate().toString(),
+            appointment.getAppointmentStart().toLocalTime() + " - " + appointment.getAppointmentEnd().toLocalTime(),
+            appointment.getPurpose() != null ? 
+                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", appointment.getPurpose()) : "",
+            appointment.getVisitorNote() != null ? 
+                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Note:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", appointment.getVisitorNote()) : "",
+            appointment.getUseSmsCode() ? 
+                String.format("<table width=\"100%%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color: #eff6ff; border-radius: 6px; margin: 20px 0;\"><tr><td style=\"padding: 20px; text-align: center;\"><p style=\"color: #666666; font-size: 14px; margin: 0 0 10px 0;\">Alternative Access Code (SMS)</p><h2 style=\"color: #2563eb; margin: 0; font-size: 32px; letter-spacing: 8px; font-family: monospace;\">%s</h2></td></tr></table>", appointment.getSmsCode()) : "",
+            appointment.getIdentityMeans() != null ? 
+                String.format("<li>Please bring your %s for identification</li>", appointment.getIdentityMeans()) : "",
+            hostName
+        );
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(visitorEmail);
+            helper.setSubject(String.format("Visitor Appointment at %s - %s", domainName, 
+                appointment.getAppointmentStart().toLocalDate()));
+            helper.setFrom("myvipass@smaragd.team");
+            helper.setText(htmlContent, true);
+
+            // Attach QR code image
+            helper.addInline("qrcode", new org.springframework.core.io.ByteArrayResource(qrCodeImage), "image/png");
+
+            mailSender.send(message);
+            log.info("Appointment notification sent successfully to: {}", visitorEmail);
+
+        } catch (MessagingException e) {
+            log.error("Failed to send appointment notification to: {}", visitorEmail, e);
+            throw new RuntimeException("Failed to send appointment notification", e);
+        }
+    }
+
+    /**
+     * Send notification when appointment date/time is changed.
+     */
+    @Async
+    public void sendAppointmentDateTimeChangeNotification(
+            String visitorEmail,
+            String visitorName,
+            String hostName,
+            String domainName,
+            java.time.LocalDateTime oldStart,
+            java.time.LocalDateTime oldEnd,
+            java.time.LocalDateTime newStart,
+            java.time.LocalDateTime newEnd,
+            String purpose) {
+        
+        log.info("Sending appointment date/time change notification to: {} for domain: {}", visitorEmail, domainName);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Appointment Time Changed - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #f59e0b 0%%, #d97706 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Appointment Rescheduled</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Hello %s!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Your appointment at <strong style="color: #f59e0b;">%s</strong> has been rescheduled by your host.
+                                        </p>
+                                        
+                                        <!-- Alert Box -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #92400e; margin: 0 0 10px 0; font-size: 16px;">⚠️ Important: Time Changed</h4>
+                                                    <p style="color: #78350f; margin: 0; font-size: 14px;">Please note the new date and time for your visit.</p>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- Old Date/Time -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #fee2e2; border-radius: 6px; margin: 20px 0; border: 1px solid #fecaca;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h3 style="color: #dc2626; margin: 0 0 15px 0; font-size: 16px;">❌ Previous Schedule</h3>
+                                                    
+                                                    <table width="100%%" cellpadding="5" cellspacing="0">
+                                                        <tr>
+                                                            <td style="color: #991b1b; font-size: 14px; padding: 5px 0;"><strong>Date:</strong></td>
+                                                            <td style="color: #7f1d1d; font-size: 14px; padding: 5px 0; text-decoration: line-through;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #991b1b; font-size: 14px; padding: 5px 0;"><strong>Time:</strong></td>
+                                                            <td style="color: #7f1d1d; font-size: 14px; padding: 5px 0; text-decoration: line-through;">%s</td>
+                                                        </tr>
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- New Date/Time -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #dcfce7; border-radius: 6px; margin: 20px 0; border: 2px solid #10b981;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h3 style="color: #059669; margin: 0 0 15px 0; font-size: 18px;">✅ New Schedule</h3>
+                                                    
+                                                    <table width="100%%" cellpadding="5" cellspacing="0">
+                                                        <tr>
+                                                            <td style="color: #065f46; font-size: 16px; padding: 5px 0;"><strong>Host:</strong></td>
+                                                            <td style="color: #064e3b; font-size: 16px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #065f46; font-size: 16px; padding: 5px 0;"><strong>Date:</strong></td>
+                                                            <td style="color: #064e3b; font-size: 16px; padding: 5px 0; font-weight: 600;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #065f46; font-size: 16px; padding: 5px 0;"><strong>Time:</strong></td>
+                                                            <td style="color: #064e3b; font-size: 16px; padding: 5px 0; font-weight: 600;">%s</td>
+                                                        </tr>
+                                                        %s
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- Important Notes -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #1e40af; margin: 0 0 10px 0; font-size: 16px;">ℹ️ Important Reminders</h4>
+                                                    <ul style="color: #1e3a8a; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8;">
+                                                        <li>Your QR code remains the same - no need to get a new one</li>
+                                                        <li>Please arrive on time for the NEW scheduled date and time</li>
+                                                        <li>Have your QR code ready for security verification</li>
+                                                        <li>If you cannot make the new time, please contact your host</li>
+                                                    </ul>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            If you have any questions about this change, please contact your host <strong>%s</strong>.
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 10px 0 0 0; font-size: 14px;">
+                                            Best regards,<br/>
+                                            <strong>The ViPass Team</strong>
+                                        </p>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f9fafb; padding: 20px 30px; text-align: center; border-top: 1px solid #e5e7eb;">
+                                        <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control.<br/>
+                                            Your most trusted access management solution.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            visitorName,
+            domainName,
+            oldStart.toLocalDate().toString(),
+            oldStart.toLocalTime() + " - " + oldEnd.toLocalTime(),
+            hostName,
+            newStart.toLocalDate().toString(),
+            newStart.toLocalTime() + " - " + newEnd.toLocalTime(),
+            purpose != null ? 
+                String.format("<tr><td style=\"color: #065f46; font-size: 16px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #064e3b; font-size: 16px; padding: 5px 0;\">%s</td></tr>", purpose) : "",
+            hostName
+        );
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(visitorEmail);
+            helper.setSubject(String.format("Appointment Rescheduled at %s - %s", domainName, newStart.toLocalDate()));
+            helper.setFrom("myvipass@smaragd.team");
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Appointment date/time change notification sent successfully to: {}", visitorEmail);
+
+        } catch (MessagingException e) {
+            log.error("Failed to send date/time change notification to: {}", visitorEmail, e);
+            throw new RuntimeException("Failed to send date/time change notification", e);
+        }
+    }
+
+    /**
+     * Send notification when appointment is canceled.
+     */
+    @Async
+    public void sendAppointmentCancellationNotification(
+            String visitorEmail,
+            String visitorName,
+            String hostName,
+            String domainName,
+            java.time.LocalDateTime appointmentStart,
+            java.time.LocalDateTime appointmentEnd,
+            String purpose) {
+        
+        log.info("Sending appointment cancellation notification to: {} for domain: {}", visitorEmail, domainName);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Appointment Canceled - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #dc2626 0%%, #991b1b 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Appointment Canceled</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Hello %s,</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            We regret to inform you that your appointment at <strong style="color: #dc2626;">%s</strong> has been canceled.
+                                        </p>
+                                        
+                                        <!-- Alert Box -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #fee2e2; border-left: 4px solid #dc2626; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #991b1b; margin: 0 0 10px 0; font-size: 16px;">❌ Appointment Canceled</h4>
+                                                    <p style="color: #7f1d1d; margin: 0; font-size: 14px;">This appointment is no longer valid and your access has been revoked.</p>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- Canceled Appointment Details -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f9fafb; border-radius: 6px; margin: 20px 0; border: 1px solid #e5e7eb;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h3 style="color: #6b7280; margin: 0 0 15px 0; font-size: 16px;">Canceled Appointment Details</h3>
+                                                    
+                                                    <table width="100%%" cellpadding="5" cellspacing="0">
+                                                        <tr>
+                                                            <td style="color: #6b7280; font-size: 14px; padding: 5px 0;"><strong>Host:</strong></td>
+                                                            <td style="color: #4b5563; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #6b7280; font-size: 14px; padding: 5px 0;"><strong>Date:</strong></td>
+                                                            <td style="color: #4b5563; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="color: #6b7280; font-size: 14px; padding: 5px 0;"><strong>Time:</strong></td>
+                                                            <td style="color: #4b5563; font-size: 14px; padding: 5px 0;">%s</td>
+                                                        </tr>
+                                                        %s
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- Important Notes -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #fef3c7; border-left: 4px solid #f59e0b; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #92400e; margin: 0 0 10px 0; font-size: 16px;">⚠️ Important Information</h4>
+                                                    <ul style="color: #78350f; margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8;">
+                                                        <li>Your QR code and SMS access code are no longer valid</li>
+                                                        <li>You will not be granted entry with the canceled appointment</li>
+                                                        <li>If you need to visit, please contact your host to schedule a new appointment</li>
+                                                        <li>If you believe this was canceled in error, please contact your host immediately</li>
+                                                    </ul>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            If you have any questions about this cancellation, please contact your host <strong>%s</strong>.
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 10px 0 0 0; font-size: 14px;">
+                                            We apologize for any inconvenience this may cause.<br/>
+                                            <strong>The ViPass Team</strong>
+                                        </p>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f9fafb; padding: 20px 30px; text-align: center; border-top: 1px solid #e5e7eb;">
+                                        <p style="color: #9ca3af; margin: 0; font-size: 12px;">
+                                            This is an automated message from ViPass Access Control.<br/>
+                                            Your most trusted access management solution.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            visitorName,
+            domainName,
+            hostName,
+            appointmentStart.toLocalDate().toString(),
+            appointmentStart.toLocalTime() + " - " + appointmentEnd.toLocalTime(),
+            purpose != null ? 
+                String.format("<tr><td style=\"color: #6b7280; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #4b5563; font-size: 14px; padding: 5px 0;\">%s</td></tr>", purpose) : "",
+            hostName
+        );
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(visitorEmail);
+            helper.setSubject(String.format("Appointment Canceled at %s - %s", domainName, appointmentStart.toLocalDate()));
+            helper.setFrom("myvipass@smaragd.team");
+            helper.setText(htmlContent, true);
+
+            mailSender.send(message);
+            log.info("Appointment cancellation notification sent successfully to: {}", visitorEmail);
+
+        } catch (MessagingException e) {
+            log.error("Failed to send cancellation notification to: {}", visitorEmail, e);
+            throw new RuntimeException("Failed to send cancellation notification", e);
+        }
+    }
+
+    /**
      * Send a simple plain text email.
      */
     @Async

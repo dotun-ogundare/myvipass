@@ -98,22 +98,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const data = response.data
 
       console.log('AuthContext - Login response data:', data)
-      console.log('AuthContext - fullName value:', data.fullName)
+      console.log('AuthContext - firstName value:', data.firstName)
 
       // Store tokens if provided (for single domain auto-login)
-      if (data.token) {
-        localStorage.setItem('accessToken', data.token)
+      if (data.accessToken) {
+        localStorage.setItem('accessToken', data.accessToken)
       }
 
       // Store user info
       const userData: User = {
         accountId: data.accountId,
-        username: data.email, // Use email as username
+        username: data.username,
         email: data.email,
-        firstName: '', // Not provided by backend
-        lastName: '', // Not provided by backend
-        fullName: data.fullName,
-        phone: data.phone,
+        firstName: data.firstName || '',
+        lastName: data.lastName || '',
+        fullName: `${data.firstName || ''} ${data.lastName || ''}`.trim(),
+        phone: data.email, // Use email as phone placeholder since we don't have phone in LoginResponse
       }
       console.log('AuthContext - Created userData:', userData)
       setUser(userData)

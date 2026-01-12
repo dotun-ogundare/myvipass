@@ -307,3 +307,151 @@ export interface CreateAdminRequest {
   lastName: string
   phoneNumber?: string
 }
+
+// Appointment Types
+export const AppointmentStatus = {
+  ACTIVE: 'ACTIVE',
+  CURRENT: 'CURRENT',
+  USED: 'USED',
+  CANCELED: 'CANCELED',
+  EXPIRED: 'EXPIRED',
+} as const
+
+export type AppointmentStatus =
+  (typeof AppointmentStatus)[keyof typeof AppointmentStatus]
+
+export const Gender = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE',
+  OTHER: 'OTHER',
+  PREFER_NOT_TO_SAY: 'PREFER_NOT_TO_SAY',
+} as const
+
+export type Gender = (typeof Gender)[keyof typeof Gender]
+
+export interface Appointment {
+  id: string
+  domainId: number
+  // Host information
+  hostMembershipId: number
+  hostName: string
+  hostEmail: string
+  hostPhone?: string
+  hostPosition?: string
+  hostLocation?: string
+  // Visitor information
+  visitorId: number
+  visitorName: string
+  visitorEmail?: string
+  visitorPhone?: string
+  visitorGender?: Gender
+  // Appointment details
+  appointmentStart: string
+  appointmentEnd: string
+  purpose?: string
+  securityNote?: string
+  visitorNote?: string
+  identityMeans?: string
+  // Companion and vehicle details
+  permittedCompanionCount: number
+  permitVehicle: boolean
+  expectedVehicleCount: number
+  vehicleDescription?: string
+  // Payment (for events)
+  isPaidEvent: boolean
+  paymentReference?: string
+  // Access codes
+  useSmsCode: boolean
+  smsCode?: string
+  qrUuidEncrypted?: string
+  // Status
+  status: AppointmentStatus
+  // Timestamps
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateAppointmentRequest {
+  // Visitor information
+  visitorName: string
+  visitorEmail?: string
+  visitorPhone?: string
+  visitorGender?: string
+  // Appointment timing
+  appointmentStart: string
+  appointmentEnd: string
+  // Visit details
+  purpose?: string
+  securityNote?: string
+  visitorNote?: string
+  identityMeans?: string
+  // Companions and vehicles
+  permittedCompanionCount?: number
+  permitVehicle?: boolean
+  expectedVehicleCount?: number
+  vehicleDescription?: string
+  // Payment (for paid events)
+  isPaidEvent?: boolean
+  paymentReference?: string
+  // Access method
+  useSmsCode?: boolean
+  // Save visitor for future use
+  saveVisitor?: boolean
+}
+
+export interface UpdateAppointmentRequest {
+  // Appointment timing
+  appointmentStart?: string
+  appointmentEnd?: string
+  // Visit details
+  purpose?: string
+  securityNote?: string
+  visitorNote?: string
+  identityMeans?: string
+  // Companions and vehicles
+  permittedCompanionCount?: number
+  permitVehicle?: boolean
+  expectedVehicleCount?: number
+  vehicleDescription?: string
+  // Payment reference
+  paymentReference?: string
+}
+
+export const AppointmentEventType = {
+  CREATED: 'CREATED',
+  UPDATED: 'UPDATED',
+  CHECKED_IN: 'CHECKED_IN',
+  CHECKED_OUT: 'CHECKED_OUT',
+  CANCELED: 'CANCELED',
+  EXPIRED: 'EXPIRED',
+} as const
+
+export type AppointmentEventType =
+  (typeof AppointmentEventType)[keyof typeof AppointmentEventType]
+
+export interface AppointmentEvent {
+  id: number
+  domainId: number
+  appointmentId: number
+  eventType: AppointmentEventType
+  performedBy?: {
+    id: number
+    name: string
+    email: string
+  }
+  eventNote?: string
+  createdAt: string
+}
+
+// Visitor Types
+export interface Visitor {
+  id: number
+  domainId: number
+  fullName: string
+  email?: string
+  phone?: string
+  gender?: Gender
+  isBlacklisted: boolean
+  createdAt: string
+  updatedAt: string
+}

@@ -230,9 +230,14 @@ export const Navbar: React.FC = () => {
                 Accounts
               </Link>
               {activeDomain && !isSuperAdmin && (
-                <Link to="/memberships" style={linkStyle}>
-                  Memberships
-                </Link>
+                <>
+                  <Link to="/memberships" style={linkStyle}>
+                    Memberships
+                  </Link>
+                  <Link to="/appointments" style={linkStyle}>
+                    Appointments
+                  </Link>
+                </>
               )}
 
               <div style={userInfoStyle}>

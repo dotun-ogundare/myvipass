@@ -1,4 +1,4 @@
-import { Box, Typography, Paper, Container } from '@mui/material'
+import { Box, Typography, Paper } from '@mui/material'
 import { SearchOff } from '@mui/icons-material'
 
 interface EmptyStateProps {

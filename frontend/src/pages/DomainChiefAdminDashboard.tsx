@@ -643,7 +643,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
     setAddMemberLoading(true)
     try {
-      const response = await membershipService.addMemberWithSetup({
+      await membershipService.addMemberWithSetup({
         fullName: formData.fullName,
         email: formData.email,
         phone: formData.phone || undefined,
@@ -948,7 +948,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
 
                   {/* Information & Address Grid */}
                   <Grid container spacing={2}>
-                    <Grid item xs={6}>
+                    <Grid size={6}>
                       <Typography
                         variant="caption"
                         color="text.secondary"
@@ -1001,7 +1001,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                       )}
                     </Grid>
 
-                    <Grid item xs={6}>
+                    <Grid size={6}>
                       <Typography
                         variant="caption"
                         color="text.secondary"
@@ -1048,7 +1048,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           <Card>
             <CardContent>
               <Grid container spacing={2} sx={{ mb: 2 }}>
-                <Grid item xs={12}>
+                <Grid size={12}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                     <Chip
                       label={`Status: ${domain.status}`}
@@ -2193,7 +2193,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           <DialogTitle>Edit Details of {domain?.name}</DialogTitle>
           <DialogContent>
             <Grid container spacing={2} sx={{ mt: 1 }}>
-              <Grid item xs={12} md={6}>
+              <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
                   label="Domain Name"
@@ -2203,7 +2203,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   required
                 />
               </Grid>
-              <Grid item xs={12} md={6}>
+              <Grid size={{ xs: 12, md: 6 }}>
                 <TextField
                   fullWidth
                   label="Type"
@@ -2215,7 +2215,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   helperText="Type cannot be changed"
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <TextField
                   fullWidth
                   label="Address"
@@ -2225,7 +2225,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   required
                 />
               </Grid>
-              <Grid item xs={12} md={4}>
+              <Grid size={{ xs: 12, md: 4 }}>
                 <TextField
                   fullWidth
                   label="City"
@@ -2234,7 +2234,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   onChange={handleEditDomainChange}
                 />
               </Grid>
-              <Grid item xs={12} md={4}>
+              <Grid size={{ xs: 12, md: 4 }}>
                 <TextField
                   fullWidth
                   label="State"
@@ -2243,7 +2243,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   onChange={handleEditDomainChange}
                 />
               </Grid>
-              <Grid item xs={12} md={4}>
+              <Grid size={{ xs: 12, md: 4 }}>
                 <TextField
                   fullWidth
                   label="Country"
@@ -2252,7 +2252,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   onChange={handleEditDomainChange}
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <TextField
                   fullWidth
                   label="Contact Phone"
@@ -2261,7 +2261,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   onChange={handleEditDomainChange}
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <TextField
                   fullWidth
                   label="Information"
@@ -2273,7 +2273,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   helperText="Additional information about your organization"
                 />
               </Grid>
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <FormControl fullWidth>
                   <Typography
                     variant="body2"

@@ -201,11 +201,16 @@ export const domainService = {
 
     // Create data object with all fields
     const data: any = {}
-    if (request.name) data.name = request.name
+    if (request.domainName) data.domainName = request.domainName
     if (request.address) data.address = request.address
-    if (request.info) data.info = request.info
-    if (request.phone) data.phone = request.phone
-    if (request.chiefAdminEmail) data.chiefAdminEmail = request.chiefAdminEmail
+    if (request.city) data.city = request.city
+    if (request.state) data.state = request.state
+    if (request.country) data.country = request.country
+    if (request.zipCode) data.zipCode = request.zipCode
+    if (request.contactEmail) data.contactEmail = request.contactEmail
+    if (request.contactPhone) data.contactPhone = request.contactPhone
+    if (request.timezone) data.timezone = request.timezone
+    if (request.businessHours) data.businessHours = request.businessHours
 
     // Append as JSON string to match @RequestPart("data")
     formData.append(

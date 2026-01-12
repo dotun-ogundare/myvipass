@@ -166,4 +166,21 @@ public interface DomainMembershipRepository extends JpaRepository<DomainMembersh
            "AND r.role = 'DOMAIN_CHIEF_ADMIN' " +
            "AND m.membershipStatus = 'ACTIVE'")
     Optional<DomainMembership> findChiefAdminByDomainId(@Param("domainId") Long domainId);
+
+    /**
+     * Finds membership by account email and domain ID.
+     * 
+     * @param email Account email
+     * @param domainId Domain ID
+     * @return Optional containing membership
+     */
+    @Query("SELECT m FROM DomainMembership m " +
+           "JOIN FETCH m.account a " +
+           "LEFT JOIN FETCH m.userProfile " +
+           "WHERE a.email = :email AND m.domain.id = :domainId " +
+           "AND m.membershipStatus = 'ACTIVE'")
+    Optional<DomainMembership> findByAccountEmailAndDomainId(
+        @Param("email") String email, 
+        @Param("domainId") Long domainId
+    );
 }

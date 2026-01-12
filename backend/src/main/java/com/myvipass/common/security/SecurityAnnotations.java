@@ -86,4 +86,23 @@ public class SecurityAnnotations {
     @Documented
     @PreAuthorize("isAuthenticated()")
     public @interface RequiresAuthentication {}
+
+    /**
+     * Requires an active domain context to be set
+     */
+    @Target({ElementType.METHOD, ElementType.TYPE})
+    @Retention(RetentionPolicy.RUNTIME)
+    @Documented
+    @PreAuthorize("isAuthenticated()")
+    public @interface RequiresActiveDomain {}
+
+    /**
+     * Requires one or more specific roles
+     */
+    @Target({ElementType.METHOD, ElementType.TYPE})
+    @Retention(RetentionPolicy.RUNTIME)
+    @Documented
+    public @interface RequiresRole {
+        String[] value();
+    }
 }

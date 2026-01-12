@@ -32,12 +32,11 @@ import {
   getUserRoleLabel,
   getDomainTypeDisplayName,
 } from '../utils/domainUserRoleMapping'
+import type { Domain } from '../types'
 
 export const DomainUserDashboard: React.FC = () => {
   const { activeDomain, user, availableDomains, selectDomain } = useAuth()
-  const { data: domainData, isLoading: domainLoading } = useDomain(
-    activeDomain?.domainId || 0
-  )
+  const { data: domainData } = useDomain(activeDomain?.domainId || 0)
 
   // Use domain data from query if available, otherwise fall back to activeDomain
   const domain = domainData?.data || activeDomain
@@ -45,15 +44,28 @@ export const DomainUserDashboard: React.FC = () => {
     null
   )
 
+  // Helper functions to safely access domain properties
+  const getDomainName = (): string => {
+    if (!domain) return ''
+    return 'domainName' in domain ? domain.domainName : (domain as Domain).name
+  }
+
+  const getDomainType = (): string => {
+    if (!domain) return ''
+    return 'domainType' in domain ? domain.domainType : (domain as Domain).type
+  }
+
+  const getDomainStatus = () => {
+    if (!domain) return 'ACTIVE'
+    return (domain as Domain)?.status || 'ACTIVE'
+  }
+
   // Check if domain is suspended
-  const isDomainSuspended =
-    domain?.status === 'SUSPENDED' || domain?.domainStatus === 'SUSPENDED'
+  const isDomainSuspended = getDomainStatus() === 'SUSPENDED'
 
   // Get user role label based on domain type
-  const userRoleLabel = getUserRoleLabel(domain?.type || domain?.domainType)
-  const domainTypeLabel = getDomainTypeDisplayName(
-    domain?.type || domain?.domainType
-  )
+  const userRoleLabel = getUserRoleLabel(getDomainType())
+  const domainTypeLabel = getDomainTypeDisplayName(getDomainType())
 
   const handleDomainMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setDomainMenuAnchor(event.currentTarget)
@@ -115,9 +127,9 @@ export const DomainUserDashboard: React.FC = () => {
                     fontWeight: 600,
                   }}
                 />
-                {domain && (domain.name || domain.domainName) && (
+                {domain && getDomainName() && (
                   <Typography variant="body1" sx={{ opacity: 0.9 }}>
-                    @ {domain.name || domain.domainName}
+                    @ {getDomainName()}
                   </Typography>
                 )}
               </Box>
@@ -177,7 +189,7 @@ export const DomainUserDashboard: React.FC = () => {
 
         <Grid container spacing={3}>
           {/* My Account Information */}
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Card sx={{ height: '100%' }}>
               <CardContent>
                 <Typography
@@ -242,7 +254,7 @@ export const DomainUserDashboard: React.FC = () => {
           </Grid>
 
           {/* Current Domain Information */}
-          <Grid item xs={12} md={6}>
+          <Grid size={{ xs: 12, md: 6 }}>
             <Card sx={{ height: '100%' }}>
               <CardContent>
                 <Typography
@@ -266,12 +278,12 @@ export const DomainUserDashboard: React.FC = () => {
                           {domainTypeLabel} Name
                         </Typography>
                         <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                          {domain.name || domain.domainName}
+                          {getDomainName()}
                         </Typography>
                       </Box>
                     </Box>
 
-                    {(domain.type || domain.domainType) && (
+                    {getDomainType() && (
                       <Box sx={{ display: 'flex', gap: 2 }}>
                         <Badge color="action" />
                         <Box>
@@ -279,18 +291,16 @@ export const DomainUserDashboard: React.FC = () => {
                             Type
                           </Typography>
                           <Typography variant="body1">
-                            {getDomainTypeDisplayName(
-                              domain.type || domain.domainType
-                            )}
+                            {getDomainTypeDisplayName(getDomainType())}
                           </Typography>
                         </Box>
                       </Box>
                     )}
 
-                    {(domain.address ||
-                      domain.city ||
-                      domain.state ||
-                      domain.country) && (
+                    {((domain as Domain).address ||
+                      (domain as Domain).city ||
+                      (domain as Domain).state ||
+                      (domain as Domain).country) && (
                       <Box sx={{ display: 'flex', gap: 2 }}>
                         <LocationOn color="action" />
                         <Box>
@@ -299,10 +309,10 @@ export const DomainUserDashboard: React.FC = () => {
                           </Typography>
                           <Typography variant="body1">
                             {[
-                              domain.address,
-                              domain.city,
-                              domain.state,
-                              domain.country,
+                              (domain as Domain).address,
+                              (domain as Domain).city,
+                              (domain as Domain).state,
+                              (domain as Domain).country,
                             ]
                               .filter(Boolean)
                               .join(', ')}
@@ -311,7 +321,7 @@ export const DomainUserDashboard: React.FC = () => {
                       </Box>
                     )}
 
-                    {domain.phone && (
+                    {(domain as Domain).phone && (
                       <Box sx={{ display: 'flex', gap: 2 }}>
                         <Phone color="action" />
                         <Box>
@@ -319,20 +329,22 @@ export const DomainUserDashboard: React.FC = () => {
                             Contact Phone
                           </Typography>
                           <Typography variant="body1">
-                            {domain.phone}
+                            {(domain as Domain).phone}
                           </Typography>
                         </Box>
                       </Box>
                     )}
 
-                    {domain.info && (
+                    {(domain as Domain).info && (
                       <Box sx={{ display: 'flex', gap: 2 }}>
                         <InfoIcon color="action" />
                         <Box>
                           <Typography variant="caption" color="text.secondary">
                             About
                           </Typography>
-                          <Typography variant="body1">{domain.info}</Typography>
+                          <Typography variant="body1">
+                            {(domain as Domain).info}
+                          </Typography>
                         </Box>
                       </Box>
                     )}
@@ -344,12 +356,10 @@ export const DomainUserDashboard: React.FC = () => {
                           Status
                         </Typography>
                         <Chip
-                          label={
-                            domain.status || domain.domainStatus || 'ACTIVE'
-                          }
+                          label={getDomainStatus() || 'ACTIVE'}
                           size="small"
                           color={
-                            (domain.status || domain.domainStatus) === 'ACTIVE'
+                            getDomainStatus() === 'ACTIVE'
                               ? 'success'
                               : 'warning'
                           }
@@ -368,7 +378,7 @@ export const DomainUserDashboard: React.FC = () => {
           </Grid>
 
           {/* Placeholder for Future Features */}
-          <Grid item xs={12}>
+          <Grid size={12}>
             <Card>
               <CardContent>
                 <Typography variant="h6" gutterBottom>
