@@ -33,7 +33,7 @@ type TabValue = 'all' | 'my' | 'active' | 'current' | 'used'
 
 export default function AppointmentsPage() {
   const navigate = useNavigate()
-  const { activeDomain, user } = useAuth()
+  const { activeDomain } = useAuth()
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -18,6 +18,8 @@ import { AccountsPage } from './pages/AccountsPage'
 import { AccountDetailPage } from './pages/AccountDetailPage'
 import { MembershipsPage } from './pages/MembershipsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
+import SecurityDashboard from './pages/SecurityDashboard'
+import CheckInPage from './pages/CheckInPage'
 
 // Create a client for React Query
 const queryClient = new QueryClient({
@@ -122,6 +124,26 @@ function App() {
                 element={
                   <ProtectedRoute requireDomain>
                     <AppointmentsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Security Dashboard - Require Domain Selection */}
+              <Route
+                path="/security"
+                element={
+                  <ProtectedRoute requireDomain>
+                    <SecurityDashboard />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Check-In Page - Require Domain Selection */}
+              <Route
+                path="/check-in"
+                element={
+                  <ProtectedRoute requireDomain>
+                    <CheckInPage />
                   </ProtectedRoute>
                 }
               />

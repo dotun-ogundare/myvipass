@@ -2,6 +2,8 @@ package com.myvipass.appointment.controller;
 
 import com.myvipass.appointment.dto.AppointmentEventResponse;
 import com.myvipass.appointment.dto.AppointmentResponse;
+import com.myvipass.appointment.dto.CheckInRequest;
+import com.myvipass.appointment.dto.CheckInResponse;
 import com.myvipass.appointment.dto.CreateAppointmentRequest;
 import com.myvipass.appointment.dto.UpdateAppointmentRequest;
 import com.myvipass.appointment.service.AppointmentService;
@@ -184,4 +186,24 @@ public class AppointmentController {
         
         return ResponseEntity.ok(ApiResponse.success(events));
     }
+
+    /**
+     * Check in a visitor using QR code or SMS code.
+     * 
+     * <p>Security personnel scan QR code or enter SMS code to check in visitors.</p>
+     * 
+     * @param request check-in request
+     * @return check-in response with appointment details
+     */
+    @PreAuthorize("hasAnyRole('DOMAIN_SECURITY_CONTROL', 'DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PostMapping("/check-in")
+    @Operation(summary = "Check in visitor", description = "Check in a visitor using QR code or SMS code")
+    public ResponseEntity<ApiResponse<CheckInResponse>> checkInVisitor(
+            @Valid @RequestBody CheckInRequest request) {
+        
+        CheckInResponse response = appointmentService.checkInVisitor(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
 }
+

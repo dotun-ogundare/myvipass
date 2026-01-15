@@ -2,6 +2,8 @@ package com.myvipass.appointment.service;
 
 import com.myvipass.appointment.dto.AppointmentEventResponse;
 import com.myvipass.appointment.dto.AppointmentResponse;
+import com.myvipass.appointment.dto.CheckInRequest;
+import com.myvipass.appointment.dto.CheckInResponse;
 import com.myvipass.appointment.dto.CreateAppointmentRequest;
 import com.myvipass.appointment.dto.UpdateAppointmentRequest;
 import com.myvipass.appointment.entity.Appointment;
@@ -480,4 +482,148 @@ public class AppointmentService {
         return membershipRepository.findByAccountEmailAndDomainId(email, domainId)
             .orElseThrow(() -> new ResourceNotFoundException("Membership not found for current user"));
     }
+
+    /**
+     * Check in a visitor using QR code or SMS code.
+     * 
+     * @param request check-in request with QR or SMS code
+     * @return check-in response with appointment details
+     */
+    @Transactional
+    public CheckInResponse checkInVisitor(CheckInRequest request) {
+        Long domainId = DomainContextHolder.getActiveDomainId();
+        DomainMembership securityOfficer = getCurrentUserMembership();
+
+        log.info("Processing check-in for domain {} by security officer {}", 
+                domainId, securityOfficer.getId());
+
+        // Find appointment by QR or SMS code
+        Appointment appointment = findAppointmentByCode(request, domainId);
+
+        // Validate appointment can be checked in
+        CheckInResponse response = buildCheckInResponse(appointment);
+        
+        if (appointment.getStatus() != AppointmentStatus.ACTIVE) {
+            response.setValid(false);
+            response.setValidationMessage("Appointment is not active. Current status: " + appointment.getStatus());
+            return response;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(appointment.getAppointmentStart())) {
+            response.setValid(false);
+            response.setValidationMessage("Appointment has not started yet. Start time: " + appointment.getAppointmentStart());
+            return response;
+        }
+
+        if (now.isAfter(appointment.getAppointmentEnd())) {
+            response.setValid(false);
+            response.setValidationMessage("Appointment has expired. End time: " + appointment.getAppointmentEnd());
+            return response;
+        }
+
+        // Check in the visitor
+        appointment.checkIn();
+        
+        // Update security notes if provided
+        if (request.getSecurityNote() != null && !request.getSecurityNote().isBlank()) {
+            String existingNote = appointment.getSecurityNote() != null ? appointment.getSecurityNote() : "";
+            String timestamp = now.toString();
+            String newNote = existingNote + (existingNote.isBlank() ? "" : "\n\n") 
+                + "[" + timestamp + "] Check-in note: " + request.getSecurityNote();
+            appointment.setSecurityNote(newNote);
+        }
+
+        appointment = appointmentRepository.save(appointment);
+
+        // Log check-in event
+        // Log check-in event
+        AppointmentEvent event = AppointmentEvent.builder()
+            .appointment(appointment)
+            .eventType(AppointmentEventType.CHECKED_IN)
+            .performedBy(securityOfficer)
+            .eventNote("Visitor checked in. Actual companions: " + 
+                      (request.getActualCompanions() != null ? request.getActualCompanions() : "N/A") +
+                      ", Actual vehicles: " +
+                      (request.getActualVehicles() != null ? request.getActualVehicles() : "N/A"))
+            .build();
+        event.setDomainId(domainId); // Explicitly set domain ID
+        appointmentEventRepository.save(event);
+
+        response.setValid(true);
+        response.setValidationMessage("Check-in successful");
+        response.setStatus(AppointmentStatus.CURRENT);
+        response.setCheckedInAt(now);
+
+        log.info("Successfully checked in appointment {} for visitor {}", 
+                appointment.getId(), appointment.getVisitor().getFullName());
+
+        return response;
+    }
+
+    /**
+     * Find appointment by QR code or SMS code.
+     */
+    private Appointment findAppointmentByCode(CheckInRequest request, Long domainId) {
+        if (request.getQrPayload() != null && !request.getQrPayload().isBlank()) {
+            // Validate QR code signature
+            if (!qrCodeService.validateQrPayload(request.getQrPayload())) {
+                throw new ValidationException("Invalid QR code signature");
+            }
+            
+            // Find by QR payload
+            return appointmentRepository.findByQrPayloadAndDomainId(request.getQrPayload(), domainId)
+                .orElseThrow(() -> new ResourceNotFoundException("No appointment found for this QR code"));
+        } 
+        else if (request.getSmsCode() != null && !request.getSmsCode().isBlank()) {
+            // Find by SMS code
+            return appointmentRepository.findBySmsCodeAndDomainId(request.getSmsCode(), domainId)
+                .orElseThrow(() -> new ResourceNotFoundException("No appointment found for this SMS code"));
+        } 
+        else {
+            throw new ValidationException("Either QR code or SMS code is required");
+        }
+    }
+
+    /**
+     * Build check-in response from appointment.
+     */
+    private CheckInResponse buildCheckInResponse(Appointment appointment) {
+        DomainMembership host = appointment.getHost();
+        Visitor visitor = appointment.getVisitor();
+
+        return CheckInResponse.builder()
+            .appointmentId(appointment.getId())
+            // Visitor info
+            .visitorName(visitor.getFullName())
+            .visitorEmail(visitor.getEmail())
+            .visitorPhone(visitor.getPhone())
+            .visitorGender(visitor.getGender() != null ? visitor.getGender().name() : null)
+            .identityVerificationType(appointment.getIdentityMeans())
+            // Host info
+            .hostName(host.getAccount().getFullName())
+            .hostPosition(host.getMembershipPosition())
+            .hostUnit(host.getMembershipUnit())
+            .hostDepartment(null) // Department not in current schema
+            .hostEmail(host.getAccount().getEmail())
+            .hostPhone(host.getAccount().getPhone())
+            // Appointment details
+            .appointmentStart(appointment.getAppointmentStart())
+            .appointmentEnd(appointment.getAppointmentEnd())
+            .purpose(appointment.getPurpose())
+            .securityNote(appointment.getSecurityNote())
+            // Companions and vehicles
+            .permittedCompanions(appointment.getPermittedCompanionCount())
+            .companionDetails(appointment.getPermittedCompanionCount() > 0 ? 
+                appointment.getPermittedCompanionCount() + " companions permitted" : null)
+            .permittedVehicles(appointment.getExpectedVehicleCount())
+            .vehicleDetails(appointment.getVehicleDescription())
+            // Payment
+            .isPaid(appointment.getIsPaidEvent())
+            .amountPaid(null) // Payment amount not stored in current schema
+            // Status
+            .status(appointment.getStatus())
+            .build();
+    }
 }
+
