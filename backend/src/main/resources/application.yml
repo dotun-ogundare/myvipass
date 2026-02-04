@@ -40,10 +40,11 @@ spring:
     validate-on-migrate: true
 
   mail:
-    host: ${MAIL_HOST:mail.smaragd.team}
+    host: ${MAIL_HOST:mail.myvipass.com}
     port: ${MAIL_PORT:465}
-    username: ${MAIL_USERNAME:myvipass@smaragd.team}
-    password: ${MAIL_PASSWORD:2025viPass321}
+    username: ${MAIL_USERNAME:no-reply@myvipass.com}
+    password: ${MAIL_PASSWORD:myVIPASSno69reply}
+    from: ${MAIL_FROM:no-reply@myvipass.com}
     properties:
       mail:
         smtp:

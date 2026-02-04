@@ -2,8 +2,8 @@ package com.myvipass.messaging.service;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -14,10 +14,15 @@ import org.springframework.stereotype.Service;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class EmailService {
 
     private final JavaMailSender mailSender;
+    private final String fromEmail;
+
+    public EmailService(JavaMailSender mailSender, @Value("${spring.mail.from}") String fromEmail) {
+        this.mailSender = mailSender;
+        this.fromEmail = fromEmail;
+    }
 
     /**
      * Send HTML email.
@@ -30,7 +35,7 @@ public class EmailService {
 
             helper.setTo(to);
             helper.setSubject(subject);
-            helper.setFrom("myvipass@smaragd.team");
+            helper.setFrom(fromEmail);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -1135,7 +1140,7 @@ public class EmailService {
             helper.setTo(visitorEmail);
             helper.setSubject(String.format("Visitor Appointment at %s - %s", domainName, 
                 appointmentStart.toLocalDate()));
-            helper.setFrom("myvipass@smaragd.team");
+            helper.setFrom(fromEmail);
             helper.setText(htmlContent, true);
 
             // Attach QR code image
@@ -1313,7 +1318,7 @@ public class EmailService {
             helper.setTo(visitorEmail);
             helper.setSubject(String.format("Visitor Appointment at %s - %s", domainName, 
                 appointment.getAppointmentStart().toLocalDate()));
-            helper.setFrom("myvipass@smaragd.team");
+            helper.setFrom(fromEmail);
             helper.setText(htmlContent, true);
 
             // Attach QR code image
@@ -1489,7 +1494,7 @@ public class EmailService {
 
             helper.setTo(visitorEmail);
             helper.setSubject(String.format("Appointment Rescheduled at %s - %s", domainName, newStart.toLocalDate()));
-            helper.setFrom("myvipass@smaragd.team");
+            helper.setFrom(fromEmail);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -1638,7 +1643,7 @@ public class EmailService {
 
             helper.setTo(visitorEmail);
             helper.setSubject(String.format("Appointment Canceled at %s - %s", domainName, appointmentStart.toLocalDate()));
-            helper.setFrom("myvipass@smaragd.team");
+            helper.setFrom(fromEmail);
             helper.setText(htmlContent, true);
 
             mailSender.send(message);
@@ -1661,7 +1666,7 @@ public class EmailService {
 
             helper.setTo(to);
             helper.setSubject(subject);
-            helper.setFrom("myvipass@smaragd.team");
+            helper.setFrom(fromEmail);
             helper.setText(body, false);
 
             mailSender.send(message);
