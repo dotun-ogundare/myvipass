@@ -1072,6 +1072,19 @@ public class EmailService {
                                             </tr>
                                         </table>
                                         
+                                        <!-- Account Creation Info -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #e0f2fe; border-left: 4px solid #0284c7; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #075985; margin: 0 0 10px 0; font-size: 16px;">Create Your ViPass Account</h4>
+                                                    <p style="color: #0c4a6e; margin: 0; font-size: 14px; line-height: 1.6;">
+                                                        Did you know you can create a ViPass account to view all your invitations in one place? 
+                                                        With an account, you can easily track all appointments and access invitations sent to you from any domain.
+                                                    </p>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
                                         <p style="color: #666666; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
                                             If you have any questions, please contact your host <strong>%s</strong>.
                                         </p>
@@ -1233,6 +1246,19 @@ public class EmailService {
                                                         %s
                                                         <li>This appointment is valid only for the specified time period</li>
                                                     </ul>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <!-- Account Creation Info -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #e0f2fe; border-left: 4px solid #0284c7; border-radius: 6px; margin: 20px 0;">
+                                            <tr>
+                                                <td style="padding: 20px;">
+                                                    <h4 style="color: #075985; margin: 0 0 10px 0; font-size: 16px;">Create Your ViPass Account</h4>
+                                                    <p style="color: #0c4a6e; margin: 0; font-size: 14px; line-height: 1.6;">
+                                                        Did you know you can create a ViPass account to view all your invitations in one place? 
+                                                        With an account, you can easily track all appointments and access invitations sent to you from any domain.
+                                                    </p>
                                                 </td>
                                             </tr>
                                         </table>

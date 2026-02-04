@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Link as RouterLink } from 'react-router-dom'
+import { useNavigate, Link as RouterLink, useLocation } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -39,10 +39,14 @@ type LoginFormData = z.infer<typeof loginSchema>
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const { login } = useAuth()
+  const location = useLocation()
+  const auth = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+
+  // Get success message from navigation state (e.g., after registration)
+  const successMessage = location.state?.message as string | undefined
 
   // Forgot password state
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false)
@@ -71,10 +75,17 @@ export function LoginPage() {
     setError(null)
 
     try {
-      const { isSuperAdmin } = await login(data.email, data.password)
-
+      const loginResult = await auth.login(data.email, data.password)
+      // Check if user has no domain access
+      const user = auth.user
+      const availableDomains = auth.availableDomains
+      // If backend returned noDomainAccess, route to /my-access
+      if (user && (availableDomains.length === 0 || (user as any).noDomainAccess)) {
+        navigate('/my-access')
+        return
+      }
       // Super admins go directly to admin dashboard
-      if (isSuperAdmin) {
+      if (loginResult.isSuperAdmin) {
         navigate('/')
       } else {
         // Regular users select domain
@@ -168,6 +179,20 @@ export function LoginPage() {
               Sign in to manage access control
             </Typography>
           </Box>
+
+          {/* Success Alert (from registration) */}
+          {successMessage && (
+            <Alert
+              severity="success"
+              sx={{ mb: 3 }}
+              onClose={() => {
+                // Clear the location state
+                navigate(location.pathname, { replace: true })
+              }}
+            >
+              {successMessage}
+            </Alert>
+          )}
 
           {/* Error Alert */}
           {error && (

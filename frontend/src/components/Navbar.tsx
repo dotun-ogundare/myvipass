@@ -25,6 +25,7 @@ import {
   Settings,
   Edit,
   Lock,
+  CalendarMonth,
 } from '@mui/icons-material'
 import { formatRolesString } from '../utils/roleDisplayUtils'
 import { accountService } from '../services/accountService'
@@ -328,6 +329,17 @@ export const Navbar: React.FC = () => {
                       <Lock fontSize="small" />
                     </ListItemIcon>
                     <ListItemText>Change Password</ListItemText>
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      navigate('/my-access')
+                      handleSettingsClose()
+                    }}
+                  >
+                    <ListItemIcon>
+                      <CalendarMonth fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>View My Access</ListItemText>
                   </MenuItem>
                 </Menu>
                 <button

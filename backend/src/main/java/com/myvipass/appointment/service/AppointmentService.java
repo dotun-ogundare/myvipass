@@ -265,6 +265,18 @@ public class AppointmentService {
     }
 
     /**
+     * Gets all appointments for a visitor by their email (across all domains).
+     * This allows visitors to see all invitations they have received.
+     * Does not require domain context as it searches across all domains.
+     */
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponse> getAppointmentsByVisitorEmail(String visitorEmail, Pageable pageable) {
+        log.info("Fetching appointments for visitor email: {}", visitorEmail);
+        return appointmentRepository.findByVisitorEmail(visitorEmail, pageable)
+            .map(appointmentMapper::toResponse);
+    }
+
+    /**
      * Gets appointment history (events).
      */
     @Transactional(readOnly = true)

@@ -1,21 +1,19 @@
 import React, { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useCreateAccount } from '../hooks/useAccounts'
+import { authService } from '../services/authService'
 import '../styles/global.css'
 
 export const RegisterPage: React.FC = () => {
   const [formData, setFormData] = useState({
-    username: '',
+    fullName: '',
     email: '',
+    phone: '',
     password: '',
     confirmPassword: '',
-    firstName: '',
-    lastName: '',
-    phoneNumber: '',
   })
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
-  const createAccount = useCreateAccount()
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -38,20 +36,23 @@ export const RegisterPage: React.FC = () => {
       return
     }
 
+    setLoading(true)
     try {
-      await createAccount.mutateAsync({
-        username: formData.username,
+      await authService.register({
+        fullName: formData.fullName,
         email: formData.email,
+        phone: formData.phone || undefined,
         password: formData.password,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        phoneNumber: formData.phoneNumber || undefined,
       })
-      navigate('/login')
+      navigate('/login', {
+        state: { message: 'Account created successfully! You can now login.' },
+      })
     } catch (err: any) {
       setError(
         err.response?.data?.message || 'Registration failed. Please try again.'
       )
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -64,48 +65,16 @@ export const RegisterPage: React.FC = () => {
         {error && <div className="alert alert-error">{error}</div>}
 
         <form onSubmit={handleSubmit}>
-          <div className="grid grid-cols-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="firstName">
-                First Name *
-              </label>
-              <input
-                id="firstName"
-                name="firstName"
-                type="text"
-                className="form-input"
-                value={formData.firstName}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="lastName">
-                Last Name *
-              </label>
-              <input
-                id="lastName"
-                name="lastName"
-                type="text"
-                className="form-input"
-                value={formData.lastName}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-
           <div className="form-group">
-            <label className="form-label" htmlFor="username">
-              Username *
+            <label className="form-label" htmlFor="fullName">
+              Full Name *
             </label>
             <input
-              id="username"
-              name="username"
+              id="fullName"
+              name="fullName"
               type="text"
               className="form-input"
-              value={formData.username}
+              value={formData.fullName}
               onChange={handleChange}
               required
             />
@@ -127,15 +96,15 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="phoneNumber">
+            <label className="form-label" htmlFor="phone">
               Phone Number
             </label>
             <input
-              id="phoneNumber"
-              name="phoneNumber"
+              id="phone"
+              name="phone"
               type="tel"
               className="form-input"
-              value={formData.phoneNumber}
+              value={formData.phone}
               onChange={handleChange}
             />
           </div>
@@ -173,10 +142,10 @@ export const RegisterPage: React.FC = () => {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={createAccount.isPending}
+            disabled={loading}
             style={{ width: '100%', marginTop: '1rem' }}
           >
-            {createAccount.isPending ? 'Creating Account...' : 'Create Account'}
+            {loading ? 'Creating Account...' : 'Create Account'}
           </button>
         </form>
 

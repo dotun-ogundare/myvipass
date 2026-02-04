@@ -8,6 +8,7 @@ import type {
   RefreshTokenRequest,
   BootstrapStatus,
   CreateAdminRequest,
+  RegisterRequest,
 } from '../types'
 
 export const authService = {
@@ -19,6 +20,15 @@ export const authService = {
       data
     )
     console.log('Login response:', response.data)
+    return response.data
+  },
+
+  // Register
+  async register(data: RegisterRequest): Promise<ApiResponse<number>> {
+    const response = await apiClient.post<ApiResponse<number>>(
+      '/auth/register',
+      data
+    )
     return response.data
   },
 

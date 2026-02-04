@@ -209,6 +209,41 @@ public class AuthenticationService {
     }
 
     /**
+     * Register a new user account (public - no authentication required).
+     * 
+     * <p>Creates a new account that is not associated with any domain.
+     * The user can later be added to domains by administrators.</p>
+     * 
+     * @param request registration details
+     * @return created account ID
+     * @throws AuthenticationException if email already exists
+     */
+    @Transactional
+    public Long register(RegisterRequest request) {
+        log.info("Registration attempt for email: {}", request.getEmail());
+
+        // Check if email already exists
+        if (accountRepository.findByEmail(request.getEmail()).isPresent()) {
+            log.warn("Registration failed - email already exists: {}", request.getEmail());
+            throw new AuthenticationException("Email already registered");
+        }
+
+        // Create new account
+        Account account = Account.builder()
+                .email(request.getEmail())
+                .fullName(request.getFullName())
+                .phone(request.getPhone())
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .isLocked(false)
+                .build();
+
+        Account savedAccount = accountRepository.save(account);
+        log.info("Account created successfully for email: {}", savedAccount.getEmail());
+
+        return savedAccount.getId();
+    }
+
+    /**
      * Convert DomainMembership to DomainOption DTO
      */
     private DomainOption toDomainOption(DomainMembership membership) {

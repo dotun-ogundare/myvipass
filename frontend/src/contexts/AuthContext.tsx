@@ -31,6 +31,10 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export const useAuth = () => {
   const context = useContext(AuthContext)
   if (!context) {
+    console.error(
+      'useAuth called outside of AuthProvider! Check App.tsx structure'
+    )
+    console.trace('Stack trace:')
     throw new Error('useAuth must be used within AuthProvider')
   }
   return context

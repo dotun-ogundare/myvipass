@@ -7,6 +7,7 @@ import com.myvipass.auth.dto.DomainSetupInfoResponse;
 import com.myvipass.auth.dto.ForgotPasswordRequest;
 import com.myvipass.auth.dto.LoginRequest;
 import com.myvipass.auth.dto.LoginResponse;
+import com.myvipass.auth.dto.RegisterRequest;
 import com.myvipass.auth.dto.ResetPasswordRequest;
 import com.myvipass.auth.dto.TokenResponse;
 import com.myvipass.auth.service.AccountSetupService;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
  * <p><b>Public Endpoints:</b></p>
  * <ul>
  *   <li>POST /api/v1/auth/login - Email/password authentication</li>
+ *   <li>POST /api/v1/auth/register - Public user registration</li>
  *   <li>POST /api/v1/auth/select-domain - Domain selection after login</li>
  * </ul>
  * 
@@ -234,6 +236,29 @@ public class AuthController {
         
         return ResponseEntity.ok(ApiResponse.success(
             "Password reset successfully. You can now login with your new password."
+        ));
+    }
+
+    /**
+     * Public user registration.
+     * 
+     * <p>Allows new users to create accounts without requiring admin approval.
+     * The created account will not belong to any domain initially. Users can
+     * view invitations sent to their email after registration.</p>
+     * 
+     * @param request registration details
+     * @return success message with account ID
+     */
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse<Long>> register(
+            @Valid @RequestBody RegisterRequest request) {
+        log.info("Registration request for email: {}", request.getEmail());
+        
+        Long accountId = authenticationService.register(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Account created successfully. You can now login with your email and password.",
+            accountId
         ));
     }
 }

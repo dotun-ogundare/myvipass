@@ -20,6 +20,7 @@ import { MembershipsPage } from './pages/MembershipsPage'
 import AppointmentsPage from './pages/AppointmentsPage'
 import SecurityDashboard from './pages/SecurityDashboard'
 import CheckInPage from './pages/CheckInPage'
+import MyAccessPage from './pages/MyAccessPage'
 
 // Create a client for React Query
 const queryClient = new QueryClient({
@@ -144,6 +145,16 @@ function App() {
                 element={
                   <ProtectedRoute requireDomain>
                     <CheckInPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* My Access Page - View all invitations received */}
+              <Route
+                path="/my-access"
+                element={
+                  <ProtectedRoute>
+                    <MyAccessPage />
                   </ProtectedRoute>
                 }
               />

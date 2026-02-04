@@ -149,4 +149,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         @Param("now") LocalDateTime now,
         @Param("tomorrow") LocalDateTime tomorrow
     );
+
+    /**
+     * Find all appointments for a visitor by email (across all domains).
+     * Used to show a visitor all invitations they have received.
+     */
+    @Query("SELECT a FROM Appointment a " +
+           "LEFT JOIN FETCH a.visitor v " +
+           "LEFT JOIN FETCH a.host h " +
+           "LEFT JOIN FETCH h.account " +
+           "LEFT JOIN FETCH h.domain d " +
+           "WHERE v.email = :visitorEmail " +
+           "ORDER BY a.appointmentStart DESC")
+    Page<Appointment> findByVisitorEmail(
+        @Param("visitorEmail") String visitorEmail,
+        Pageable pageable
+    );
 }

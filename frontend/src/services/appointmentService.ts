@@ -116,4 +116,19 @@ export const appointmentService = {
     )
     return response.data.data
   },
+
+  /**
+   * Get all invitations/appointments received by the current user's email
+   * This works across all domains
+   */
+  async getMyInvitations(params?: {
+    page?: number
+    size?: number
+    sort?: string
+  }): Promise<PageResponse<Appointment>> {
+    const response = await apiClient.get<
+      ApiResponse<PageResponse<Appointment>>
+    >('/appointments/my-invitations', { params })
+    return response.data.data
+  },
 }

@@ -22,6 +22,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -204,6 +205,30 @@ public class AppointmentController {
         CheckInResponse response = appointmentService.checkInVisitor(request);
         
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * Get all appointments for the currently authenticated user's email.
+     * This endpoint allows users to view all appointments/invitations they have received
+     * across all domains, regardless of whether they belong to those domains.
+     * 
+     * @param pageable pagination parameters
+     * @return page of appointments for the user's email
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/my-invitations")
+    @Operation(summary = "Get my invitations", description = "Get all appointments received for my email address across all domains")
+    public ResponseEntity<ApiResponse<Page<AppointmentResponse>>> getMyInvitations(
+            @PageableDefault(size = 20, sort = "appointmentStart", direction = Sort.Direction.DESC) Pageable pageable) {
+        
+        // Get current user's email from security context
+        String userEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+        
+        log.info("Fetching invitations for user: {}", userEmail);
+        
+        Page<AppointmentResponse> appointments = appointmentService.getAppointmentsByVisitorEmail(userEmail, pageable);
+        
+        return ResponseEntity.ok(ApiResponse.success(appointments));
     }
 }
 
