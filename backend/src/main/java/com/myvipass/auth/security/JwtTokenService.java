@@ -78,6 +78,28 @@ public class JwtTokenService {
     }
 
     /**
+     * Generates JWT token for authenticated user WITHOUT domain context.
+     * Used for users who have no domain memberships but still need to access
+     * certain endpoints (e.g., viewing their invitations).
+     */
+    public String generateTokenWithoutDomain(String email, Long accountId) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + expirationMs);
+
+        return Jwts.builder()
+            .setSubject(email)
+            .claim("accountId", accountId)
+            .claim("domainId", (Long) null)
+            .claim("membershipId", (Long) null)
+            .claim("roles", Set.of())
+            .claim("noDomainAccess", true)
+            .setIssuedAt(now)
+            .setExpiration(expiryDate)
+            .signWith(secretKey, SignatureAlgorithm.HS256)
+            .compact();
+    }
+
+    /**
      * Extracts email from token
      */
     public String getEmailFromToken(String token) {
@@ -116,6 +138,9 @@ public class JwtTokenService {
     public Set<Role> getRolesFromToken(String token) {
         Claims claims = parseToken(token);
         var roleNames = (java.util.List<String>) claims.get("roles");
+        if (roleNames == null || roleNames.isEmpty()) {
+            return Set.of();
+        }
         return roleNames.stream()
             .map(Role::valueOf)
             .collect(Collectors.toSet());

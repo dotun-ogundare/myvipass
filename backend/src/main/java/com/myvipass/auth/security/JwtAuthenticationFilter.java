@@ -87,13 +87,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         Long membershipId = jwtTokenService.getMembershipIdFromToken(jwt);
         Set<Role> roles = jwtTokenService.getRolesFromToken(jwt);
 
-        // Set domain context
+        // Set domain context (domainId and membershipId can be null for no-domain users)
         DomainContext domainContext = DomainContext.builder()
             .accountId(accountId)
             .email(email)
             .domainId(domainId)
             .membershipId(membershipId)
-            .roles(roles)
+            .roles(roles != null ? roles : Set.of())
             .build();
 
         DomainContextHolder.setContext(domainContext);

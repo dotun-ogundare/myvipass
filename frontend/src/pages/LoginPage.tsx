@@ -75,17 +75,19 @@ export function LoginPage() {
     setError(null)
 
     try {
-      const loginResult = await auth.login(data.email, data.password)
-      // Check if user has no domain access
-      const user = auth.user
-      const availableDomains = auth.availableDomains
-      // If backend returned noDomainAccess, route to /my-access
-      if (user && (availableDomains.length === 0 || (user as any).noDomainAccess)) {
+      const { isSuperAdmin, noDomainAccess } = await auth.login(
+        data.email,
+        data.password
+      )
+
+      // Users with no domain access go to my-access page
+      if (noDomainAccess) {
         navigate('/my-access')
         return
       }
+
       // Super admins go directly to admin dashboard
-      if (loginResult.isSuperAdmin) {
+      if (isSuperAdmin) {
         navigate('/')
       } else {
         // Regular users select domain

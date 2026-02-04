@@ -55,4 +55,9 @@ public class LoginResponse {
      * JWT token (only if user has single domain, otherwise null)
      */
     private String token;
+
+    /**
+     * True if user has no domain memberships (global account only)
+     */
+    private boolean noDomainAccess;
 }

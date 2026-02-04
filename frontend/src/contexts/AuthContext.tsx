@@ -18,9 +18,13 @@ interface AuthContextType {
   isAuthenticated: boolean
   isLoading: boolean
   isSuperAdmin: boolean
+  noDomainAccess: boolean
   activeDomain: DomainOption | null
   availableDomains: DomainOption[]
-  login: (email: string, password: string) => Promise<{ isSuperAdmin: boolean }>
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ isSuperAdmin: boolean; noDomainAccess: boolean }>
   selectDomain: (domainId: number, accountId?: number) => Promise<void>
   logout: () => Promise<void>
   refreshAuth: () => Promise<void>
@@ -48,6 +52,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
+  const [noDomainAccess, setNoDomainAccess] = useState(false)
   const [activeDomain, setActiveDomain] = useState<DomainOption | null>(null)
   const [availableDomains, setAvailableDomains] = useState<DomainOption[]>([])
 
@@ -71,6 +76,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const storedUser = localStorage.getItem('user')
         const storedDomain = localStorage.getItem('activeDomain')
         const storedDomains = localStorage.getItem('availableDomains')
+        const storedNoDomainAccess = localStorage.getItem('noDomainAccess')
 
         if (token && storedUser) {
           setUser(JSON.parse(storedUser))
@@ -84,6 +90,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const domains = JSON.parse(storedDomains)
           setAvailableDomains(domains)
           setIsSuperAdmin(checkSuperAdmin(domains))
+        }
+
+        if (storedNoDomainAccess) {
+          setNoDomainAccess(JSON.parse(storedNoDomainAccess))
         }
       } catch (error) {
         console.error('Failed to load auth state:', error)
@@ -102,11 +112,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const data = response.data
 
       console.log('AuthContext - Login response data:', data)
-      console.log('AuthContext - firstName value:', data.firstName)
+      console.log('AuthContext - noDomainAccess:', data.noDomainAccess)
 
-      // Store tokens if provided (for single domain auto-login)
-      if (data.accessToken) {
-        localStorage.setItem('accessToken', data.accessToken)
+      // Store tokens if provided (for single domain auto-login or no-domain access)
+      // Backend uses 'token' field, but we also check 'accessToken' for compatibility
+      const authToken = data.token || data.accessToken
+      if (authToken) {
+        localStorage.setItem('accessToken', authToken)
       }
 
       // Store user info
@@ -123,28 +135,40 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(userData)
       localStorage.setItem('user', JSON.stringify(userData))
 
+      // Check if user has no domain access
+      const hasNoDomainAccess =
+        data.noDomainAccess === true || data.availableDomains.length === 0
+      setNoDomainAccess(hasNoDomainAccess)
+      localStorage.setItem('noDomainAccess', JSON.stringify(hasNoDomainAccess))
+
       // Store available domains
-      setAvailableDomains(data.availableDomains)
+      setAvailableDomains(data.availableDomains || [])
       localStorage.setItem(
         'availableDomains',
-        JSON.stringify(data.availableDomains)
+        JSON.stringify(data.availableDomains || [])
       )
 
-      // Check if user is super admin
-      const superAdmin = checkSuperAdmin(data.availableDomains)
+      // Check if user is super admin (only if they have domains)
+      const superAdmin = hasNoDomainAccess
+        ? false
+        : checkSuperAdmin(data.availableDomains)
       console.log('🔐 Super admin check result:', superAdmin)
       console.log('📋 Available domains:', data.availableDomains)
       setIsSuperAdmin(superAdmin)
 
       // If domain selection is not required and there's only one domain, auto-select it
-      if (!data.requireDomainSelection && data.availableDomains.length === 1) {
+      if (
+        !hasNoDomainAccess &&
+        !data.requireDomainSelection &&
+        data.availableDomains.length === 1
+      ) {
         await selectDomain(
           data.availableDomains[0].domainId,
           userData.accountId
         )
       }
 
-      return { isSuperAdmin: superAdmin }
+      return { isSuperAdmin: superAdmin, noDomainAccess: hasNoDomainAccess }
     } catch (error) {
       console.error('Login failed:', error)
       throw error
@@ -207,12 +231,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(null)
       setActiveDomain(null)
       setAvailableDomains([])
+      setNoDomainAccess(false)
       localStorage.removeItem('accessToken')
       localStorage.removeItem('refreshToken')
       localStorage.removeItem('activeDomainId')
       localStorage.removeItem('user')
       localStorage.removeItem('activeDomain')
       localStorage.removeItem('availableDomains')
+      localStorage.removeItem('noDomainAccess')
       setIsLoading(false)
     }
   }
@@ -241,6 +267,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isAuthenticated: !!user,
     isLoading,
     isSuperAdmin,
+    noDomainAccess,
     activeDomain,
     availableDomains,
     login,

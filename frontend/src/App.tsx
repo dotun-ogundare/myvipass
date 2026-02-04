@@ -153,7 +153,7 @@ function App() {
               <Route
                 path="/my-access"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute allowNoDomainAccess>
                     <MyAccessPage />
                   </ProtectedRoute>
                 }

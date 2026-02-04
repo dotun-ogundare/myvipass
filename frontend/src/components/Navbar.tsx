@@ -32,7 +32,7 @@ import { accountService } from '../services/accountService'
 import '../styles/global.css'
 
 export const Navbar: React.FC = () => {
-  const { user, activeDomain, logout, isSuperAdmin } = useAuth()
+  const { user, activeDomain, logout, isSuperAdmin, noDomainAccess } = useAuth()
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(
@@ -222,22 +222,31 @@ export const Navbar: React.FC = () => {
         <div style={menuStyle}>
           {user && (
             <>
-              {!isSuperAdmin && (
-                <Link to="/domains" style={linkStyle}>
-                  Domains
+              {/* Users without domain access only see My Access */}
+              {noDomainAccess ? (
+                <Link to="/my-access" style={linkStyle}>
+                  My Access
                 </Link>
-              )}
-              <Link to="/accounts" style={linkStyle}>
-                Accounts
-              </Link>
-              {activeDomain && !isSuperAdmin && (
+              ) : (
                 <>
-                  <Link to="/memberships" style={linkStyle}>
-                    Memberships
+                  {!isSuperAdmin && (
+                    <Link to="/domains" style={linkStyle}>
+                      Domains
+                    </Link>
+                  )}
+                  <Link to="/accounts" style={linkStyle}>
+                    Accounts
                   </Link>
-                  <Link to="/appointments" style={linkStyle}>
-                    Appointments
-                  </Link>
+                  {activeDomain && !isSuperAdmin && (
+                    <>
+                      <Link to="/memberships" style={linkStyle}>
+                        Memberships
+                      </Link>
+                      <Link to="/appointments" style={linkStyle}>
+                        Appointments
+                      </Link>
+                    </>
+                  )}
                 </>
               )}
 
@@ -289,6 +298,9 @@ export const Navbar: React.FC = () => {
                   <span style={domainBadgeStyle}>
                     {activeDomain.domainName}
                   </span>
+                )}
+                {noDomainAccess && (
+                  <span style={domainBadgeStyle}>Guest User</span>
                 )}
                 <span style={usernameStyle}>
                   {user.firstName} {user.lastName}

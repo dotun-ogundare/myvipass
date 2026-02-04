@@ -68,9 +68,21 @@ public class AuthenticationService {
         // Get active memberships
         List<DomainMembership> memberships = membershipRepository.findByAccountIdWithDomain(account.getId());
         
+        // If user has no domain memberships, return LoginResponse with noDomainAccess=true
+        // Generate a token so they can still access their invitations
         if (memberships.isEmpty()) {
-            log.warn("Account {} has no domain memberships", account.getEmail());
-            throw new AuthenticationException("No domain access. Contact administrator");
+            log.info("Account {} has no domain memberships, allowing access to view invitations", account.getEmail());
+            String token = jwtTokenService.generateTokenWithoutDomain(account.getEmail(), account.getId());
+            return LoginResponse.builder()
+                    .accountId(account.getId())
+                    .email(account.getEmail())
+                    .fullName(account.getFullName())
+                    .phone(account.getPhone())
+                    .availableDomains(List.of())
+                    .noDomainAccess(true)
+                    .requiresDomainSelection(false)
+                    .token(token)
+                    .build();
         }
 
         // Convert to domain options
@@ -84,6 +96,7 @@ public class AuthenticationService {
                 .fullName(account.getFullName())
                 .phone(account.getPhone())
                 .availableDomains(domainOptions)
+                .noDomainAccess(false)
                 .build();
 
         // If only one domain, generate token immediately

@@ -38,17 +38,22 @@ export interface RegisterRequest {
 }
 
 export interface LoginResponse {
-  accessToken: string
-  refreshToken: string
-  tokenType: string
-  expiresIn: number
+  accessToken?: string // Alternative field name
+  token?: string // Backend uses 'token' field
+  refreshToken?: string
+  tokenType?: string
+  expiresIn?: number
   accountId: number
   username: string
   email: string
   firstName: string
   lastName: string
+  fullName?: string
+  phone?: string
   requireDomainSelection: boolean
+  requiresDomainSelection?: boolean // Backend uses this field name
   availableDomains: DomainOption[]
+  noDomainAccess?: boolean
 }
 
 export interface DomainOption {
