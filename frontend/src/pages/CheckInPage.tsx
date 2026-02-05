@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Html5Qrcode } from 'html5-qrcode'
 import {
@@ -32,6 +32,8 @@ import {
   DirectionsCarOutlined,
   GroupOutlined,
   Close,
+  Login,
+  Logout,
 } from '@mui/icons-material'
 import { format, parseISO } from 'date-fns'
 import { Layout } from '../components/Layout'
@@ -44,88 +46,117 @@ import {
 export default function CheckInPage() {
   const navigate = useNavigate()
   const [scanning, setScanning] = useState(false)
+  const [shouldStartScanner, setShouldStartScanner] = useState(false)
   const [manualCode, setManualCode] = useState('')
   const [loading, setLoading] = useState(false)
+  const [actionLoading, setActionLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [checkInResult, setCheckInResult] = useState<CheckInResponse | null>(
-    null
-  )
+  const [validationResult, setValidationResult] =
+    useState<CheckInResponse | null>(null)
   const [showResultDialog, setShowResultDialog] = useState(false)
   const [securityNote, setSecurityNote] = useState('')
   const [actualCompanions, setActualCompanions] = useState<number | undefined>()
   const [actualVehicles, setActualVehicles] = useState<number | undefined>()
+  const [lastScannedCode, setLastScannedCode] = useState<{
+    qrPayload?: string
+    smsCode?: string
+  } | null>(null)
 
-  let html5QrCode: Html5Qrcode | null = null
+  const html5QrCodeRef = useRef<Html5Qrcode | null>(null)
 
-  const startScanning = async () => {
-    setError(null)
-    setScanning(true)
+  // Start scanner after the qr-reader element is rendered
+  useEffect(() => {
+    if (shouldStartScanner && scanning) {
+      const initScanner = async () => {
+        try {
+          // Small delay to ensure DOM is ready
+          await new Promise((resolve) => setTimeout(resolve, 100))
 
-    try {
-      html5QrCode = new Html5Qrcode('qr-reader')
+          const qrReaderElement = document.getElementById('qr-reader')
+          if (!qrReaderElement) {
+            throw new Error('QR reader element not found in DOM')
+          }
 
-      const config = { fps: 10, qrbox: { width: 250, height: 250 } }
+          html5QrCodeRef.current = new Html5Qrcode('qr-reader')
 
-      await html5QrCode.start(
-        { facingMode: 'environment' },
-        config,
-        async (decodedText) => {
-          // QR code successfully scanned
-          console.log('QR Code scanned:', decodedText)
-          await handleQrScan(decodedText)
-        },
-        () => {
-          // Scanning error - ignore, camera is just processing
+          const config = { fps: 10, qrbox: { width: 250, height: 250 } }
+
+          await html5QrCodeRef.current.start(
+            { facingMode: 'environment' },
+            config,
+            async (decodedText) => {
+              console.log('QR Code scanned:', decodedText)
+              await handleQrScan(decodedText)
+            },
+            () => {
+              // Scanning error - ignore, camera is just processing
+            }
+          )
+          setShouldStartScanner(false)
+        } catch (err: any) {
+          console.error('Error starting scanner:', err)
+          console.error('Error name:', err?.name)
+          console.error('Error message:', err?.message)
+
+          let errorMessage = 'Failed to start camera. '
+
+          if (
+            err.name === 'NotAllowedError' ||
+            err.message?.includes('Permission')
+          ) {
+            errorMessage +=
+              'Camera permission denied. Please allow camera access in your browser settings and try again.'
+          } else if (err.name === 'NotFoundError') {
+            errorMessage += 'No camera found on this device.'
+          } else if (err.name === 'NotReadableError') {
+            errorMessage +=
+              'Camera is already in use by another application. Please close other apps using the camera and try again.'
+          } else if (
+            err.name === 'NotSupportedError' ||
+            err.message?.includes('HTTPS')
+          ) {
+            errorMessage +=
+              'Camera access requires HTTPS connection. Please access this page via HTTPS or use manual code entry below.'
+          } else {
+            errorMessage +=
+              'Please check camera permissions in your browser and Windows settings, or use manual code entry below.'
+          }
+
+          errorMessage += ` [Debug: ${err?.name || 'Unknown'}: ${err?.message || String(err)}]`
+
+          setError(errorMessage)
+          setScanning(false)
+          setShouldStartScanner(false)
         }
-      )
-    } catch (err: any) {
-      console.error('Error starting scanner:', err)
-
-      // Provide detailed error message based on error type
-      let errorMessage = 'Failed to start camera. '
-
-      if (
-        err.name === 'NotAllowedError' ||
-        err.message?.includes('Permission')
-      ) {
-        errorMessage +=
-          'Camera permission denied. Please allow camera access in your browser settings and try again.'
-      } else if (err.name === 'NotFoundError') {
-        errorMessage += 'No camera found on this device.'
-      } else if (err.name === 'NotReadableError') {
-        errorMessage +=
-          'Camera is already in use by another application. Please close other apps using the camera and try again.'
-      } else if (
-        err.name === 'NotSupportedError' ||
-        err.message?.includes('HTTPS')
-      ) {
-        errorMessage +=
-          'Camera access requires HTTPS connection. Please access this page via HTTPS or use manual code entry below.'
-      } else {
-        errorMessage +=
-          'Please check camera permissions in your browser and Windows settings, or use manual code entry below.'
       }
 
-      setError(errorMessage)
-      setScanning(false)
+      initScanner()
     }
+  }, [shouldStartScanner, scanning])
+
+  const startScanning = () => {
+    setError(null)
+    setScanning(true)
+    setShouldStartScanner(true)
   }
 
   const stopScanning = async () => {
-    if (html5QrCode) {
+    if (html5QrCodeRef.current) {
       try {
-        await html5QrCode.stop()
-        html5QrCode.clear()
+        await html5QrCodeRef.current.stop()
+        html5QrCodeRef.current.clear()
+        html5QrCodeRef.current = null
       } catch (err) {
         console.error('Error stopping scanner:', err)
       }
     }
     setScanning(false)
+    setShouldStartScanner(false)
   }
 
   const handleQrScan = async (qrPayload: string) => {
     await stopScanning()
-    await processCheckIn({ qrPayload })
+    await validateCode({ qrPayload })
   }
 
   const handleManualCheckIn = async () => {
@@ -133,10 +164,11 @@ export default function CheckInPage() {
       setError('Please enter a code')
       return
     }
-    await processCheckIn({ smsCode: manualCode.trim() })
+    await validateCode({ smsCode: manualCode.trim() })
   }
 
-  const processCheckIn = async (codeData: {
+  // Step 1: Validate the code and show appointment details
+  const validateCode = async (codeData: {
     qrPayload?: string
     smsCode?: string
   }) => {
@@ -144,16 +176,34 @@ export default function CheckInPage() {
     setError(null)
 
     try {
+      const result = await checkInService.validate(codeData)
+      setValidationResult(result)
+      setLastScannedCode(codeData)
+      setShowResultDialog(true)
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to validate code')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Step 2: Actually check in the visitor (after security reviews details)
+  const handleCheckIn = async () => {
+    if (!lastScannedCode) return
+
+    setActionLoading(true)
+    setError(null)
+
+    try {
       const request: CheckInRequest = {
-        ...codeData,
+        ...lastScannedCode,
         securityNote: securityNote.trim() || undefined,
         actualCompanions: actualCompanions,
         actualVehicles: actualVehicles,
       }
 
       const result = await checkInService.checkIn(request)
-      setCheckInResult(result)
-      setShowResultDialog(true)
+      setValidationResult(result)
 
       // Clear form on success
       if (result.isValid) {
@@ -165,20 +215,52 @@ export default function CheckInPage() {
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to check in visitor')
     } finally {
-      setLoading(false)
+      setActionLoading(false)
+    }
+  }
+
+  // Step 2 (alternative): Check out the visitor
+  const handleCheckOut = async () => {
+    if (!lastScannedCode) return
+
+    setActionLoading(true)
+    setError(null)
+
+    try {
+      const request: CheckInRequest = {
+        ...lastScannedCode,
+        securityNote: securityNote.trim() || undefined,
+      }
+
+      const result = await checkInService.checkOut(request)
+      setValidationResult(result)
+
+      // Clear form on success
+      if (result.isValid) {
+        setManualCode('')
+        setSecurityNote('')
+        setActualCompanions(undefined)
+        setActualVehicles(undefined)
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to check out visitor')
+    } finally {
+      setActionLoading(false)
     }
   }
 
   const handleCloseResult = () => {
     setShowResultDialog(false)
-    setCheckInResult(null)
+    setValidationResult(null)
+    setLastScannedCode(null)
+    setSecurityNote('')
   }
 
   // Cleanup scanner on unmount
   useEffect(() => {
     return () => {
-      if (html5QrCode) {
-        html5QrCode.stop().catch(console.error)
+      if (html5QrCodeRef.current) {
+        html5QrCodeRef.current.stop().catch(console.error)
       }
     }
   }, [])
@@ -451,29 +533,44 @@ export default function CheckInPage() {
         >
           <DialogTitle sx={{ pb: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              {checkInResult?.isValid ? (
+              {validationResult?.isValid ? (
                 <CheckCircle color="success" sx={{ fontSize: 32 }} />
               ) : (
                 <Error color="error" sx={{ fontSize: 32 }} />
               )}
               <Typography variant="h6">
-                {checkInResult?.isValid
-                  ? 'Check-In Successful'
-                  : 'Check-In Failed'}
+                {!validationResult?.isValid
+                  ? 'Invalid Code'
+                  : validationResult?.status === 'ACTIVE'
+                    ? 'Ready for Check-In'
+                    : validationResult?.status === 'CURRENT'
+                      ? 'Visitor On Premises'
+                      : validationResult?.status === 'USED'
+                        ? 'Check-Out Complete'
+                        : 'Appointment Details'}
               </Typography>
             </Box>
           </DialogTitle>
           <DialogContent dividers>
-            {checkInResult && (
+            {validationResult && (
               <Box>
                 <Alert
-                  severity={checkInResult.isValid ? 'success' : 'error'}
+                  severity={
+                    !validationResult.isValid
+                      ? 'error'
+                      : validationResult.status === 'USED'
+                        ? 'info'
+                        : validationResult.status === 'CURRENT'
+                          ? 'warning'
+                          : 'success'
+                  }
                   sx={{ mb: 3 }}
                 >
-                  {checkInResult.validationMessage}
+                  {validationResult.validationMessage}
                 </Alert>
 
-                {checkInResult.isValid && (
+                {/* Always show visitor info if we have a valid result (even if not valid for check-in) */}
+                {validationResult.visitorName && (
                   <Box>
                     {/* Visitor Info */}
                     <Card variant="outlined" sx={{ mb: 2 }}>
@@ -496,7 +593,7 @@ export default function CheckInPage() {
                               Name
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.visitorName}
+                              {validationResult.visitorName}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 6 }}>
@@ -507,7 +604,7 @@ export default function CheckInPage() {
                               Phone
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.visitorPhone}
+                              {validationResult.visitorPhone}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 12 }}>
@@ -518,7 +615,7 @@ export default function CheckInPage() {
                               ID Verification
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.identityVerificationType ||
+                              {validationResult.identityVerificationType ||
                                 'Not specified'}
                             </Typography>
                           </Grid>
@@ -547,7 +644,7 @@ export default function CheckInPage() {
                               Name
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.hostName}
+                              {validationResult.hostName}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 6 }}>
@@ -558,7 +655,7 @@ export default function CheckInPage() {
                               Position
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.hostPosition || 'N/A'}
+                              {validationResult.hostPosition || 'N/A'}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 6 }}>
@@ -569,7 +666,7 @@ export default function CheckInPage() {
                               Department
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.hostDepartment || 'N/A'}
+                              {validationResult.hostDepartment || 'N/A'}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 6 }}>
@@ -580,7 +677,7 @@ export default function CheckInPage() {
                               Phone
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.hostPhone}
+                              {validationResult.hostPhone}
                             </Typography>
                           </Grid>
                         </Grid>
@@ -609,18 +706,18 @@ export default function CheckInPage() {
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
                               {format(
-                                parseISO(checkInResult.appointmentStart),
+                                parseISO(validationResult.appointmentStart),
                                 'MMM dd, yyyy'
                               )}
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
                               {format(
-                                parseISO(checkInResult.appointmentStart),
+                                parseISO(validationResult.appointmentStart),
                                 'h:mm a'
                               )}{' '}
                               -{' '}
                               {format(
-                                parseISO(checkInResult.appointmentEnd),
+                                parseISO(validationResult.appointmentEnd),
                                 'h:mm a'
                               )}
                             </Typography>
@@ -634,8 +731,34 @@ export default function CheckInPage() {
                             </Typography>
                             <Box>
                               <Chip
-                                label={checkInResult.status}
-                                color="success"
+                                label={
+                                  validationResult.status === 'ACTIVE'
+                                    ? 'Ready for Check-In'
+                                    : validationResult.status === 'CURRENT'
+                                      ? 'Checked In'
+                                      : validationResult.status === 'USED'
+                                        ? 'Checked Out'
+                                        : validationResult.status === 'CANCELED'
+                                          ? 'Canceled'
+                                          : validationResult.status ===
+                                              'EXPIRED'
+                                            ? 'Expired'
+                                            : validationResult.status
+                                }
+                                color={
+                                  validationResult.status === 'ACTIVE'
+                                    ? 'success'
+                                    : validationResult.status === 'CURRENT'
+                                      ? 'warning'
+                                      : validationResult.status === 'USED'
+                                        ? 'info'
+                                        : validationResult.status === 'CANCELED'
+                                          ? 'error'
+                                          : validationResult.status ===
+                                              'EXPIRED'
+                                            ? 'error'
+                                            : 'default'
+                                }
                                 size="small"
                                 sx={{ mt: 0.5 }}
                               />
@@ -649,26 +772,26 @@ export default function CheckInPage() {
                               Purpose
                             </Typography>
                             <Typography variant="body2" fontWeight="medium">
-                              {checkInResult.purpose}
+                              {validationResult.purpose}
                             </Typography>
                           </Grid>
-                          {(checkInResult.permittedCompanions > 0 ||
-                            checkInResult.permittedVehicles > 0) && (
+                          {(validationResult.permittedCompanions > 0 ||
+                            validationResult.permittedVehicles > 0) && (
                             <Grid size={{ xs: 12 }}>
                               <Divider sx={{ my: 1 }} />
                               <Box sx={{ display: 'flex', gap: 2 }}>
-                                {checkInResult.permittedCompanions > 0 && (
+                                {validationResult.permittedCompanions > 0 && (
                                   <Chip
                                     icon={<GroupOutlined />}
-                                    label={`${checkInResult.permittedCompanions} Companions`}
+                                    label={`${validationResult.permittedCompanions} Companions`}
                                     size="small"
                                     variant="outlined"
                                   />
                                 )}
-                                {checkInResult.permittedVehicles > 0 && (
+                                {validationResult.permittedVehicles > 0 && (
                                   <Chip
                                     icon={<DirectionsCarOutlined />}
-                                    label={`${checkInResult.permittedVehicles} Vehicles`}
+                                    label={`${validationResult.permittedVehicles} Vehicles`}
                                     size="small"
                                     variant="outlined"
                                   />
@@ -680,25 +803,98 @@ export default function CheckInPage() {
                       </CardContent>
                     </Card>
 
-                    {checkInResult.securityNote && (
+                    {validationResult.securityNote && (
                       <Alert severity="warning" icon={false} sx={{ mt: 2 }}>
                         <Typography variant="caption" fontWeight="bold">
                           Security Notes:
                         </Typography>
                         <Typography variant="body2">
-                          {checkInResult.securityNote}
+                          {validationResult.securityNote}
                         </Typography>
                       </Alert>
                     )}
+
+                    {/* Security Note Input for Check-In/Check-Out */}
+                    {validationResult.isValid &&
+                      (validationResult.status === 'ACTIVE' ||
+                        validationResult.status === 'CURRENT') && (
+                        <TextField
+                          fullWidth
+                          label="Security Note (Optional)"
+                          placeholder="Add any observations or notes..."
+                          value={securityNote}
+                          onChange={(e) => setSecurityNote(e.target.value)}
+                          multiline
+                          rows={2}
+                          sx={{ mt: 2 }}
+                        />
+                      )}
                   </Box>
                 )}
               </Box>
             )}
           </DialogContent>
-          <DialogActions>
-            <Button onClick={handleCloseResult} variant="contained">
-              Close
+          <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
+            <Button
+              onClick={handleCloseResult}
+              variant="outlined"
+              color="inherit"
+            >
+              Cancel
             </Button>
+
+            {/* Show Check-In button for ACTIVE appointments */}
+            {validationResult?.isValid &&
+              validationResult?.status === 'ACTIVE' && (
+                <Button
+                  onClick={handleCheckIn}
+                  variant="contained"
+                  color="success"
+                  startIcon={
+                    actionLoading ? (
+                      <CircularProgress size={20} color="inherit" />
+                    ) : (
+                      <Login />
+                    )
+                  }
+                  disabled={actionLoading}
+                  size="large"
+                >
+                  {actionLoading ? 'Checking In...' : 'Check In Visitor'}
+                </Button>
+              )}
+
+            {/* Show Check-Out button for CURRENT appointments (visitor on premises) */}
+            {validationResult?.isValid &&
+              validationResult?.status === 'CURRENT' && (
+                <Button
+                  onClick={handleCheckOut}
+                  variant="contained"
+                  color="warning"
+                  startIcon={
+                    actionLoading ? (
+                      <CircularProgress size={20} color="inherit" />
+                    ) : (
+                      <Logout />
+                    )
+                  }
+                  disabled={actionLoading}
+                  size="large"
+                >
+                  {actionLoading ? 'Checking Out...' : 'Check Out Visitor'}
+                </Button>
+              )}
+
+            {/* Show Done button after successful check-out */}
+            {validationResult?.status === 'USED' && (
+              <Button
+                onClick={handleCloseResult}
+                variant="contained"
+                color="primary"
+              >
+                Done
+              </Button>
+            )}
           </DialogActions>
         </Dialog>
       </Container>

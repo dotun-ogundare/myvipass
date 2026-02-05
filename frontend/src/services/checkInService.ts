@@ -37,7 +37,7 @@ export interface CheckInResponse {
   isPaid: boolean
   amountPaid?: number
   // Status
-  status: string
+  status: 'ACTIVE' | 'CURRENT' | 'CANCELED' | 'EXPIRED' | 'USED'
   checkedInAt?: string
   // Validation
   isValid: boolean
@@ -46,6 +46,18 @@ export interface CheckInResponse {
 
 export const checkInService = {
   /**
+   * Validate a QR code or SMS code without checking in.
+   * Returns appointment details and validation status.
+   */
+  async validate(request: CheckInRequest): Promise<CheckInResponse> {
+    const response = await axiosInstance.post<{
+      success: boolean
+      data: CheckInResponse
+    }>('/appointments/validate', request)
+    return response.data.data
+  },
+
+  /**
    * Check in a visitor using QR code or SMS code
    */
   async checkIn(request: CheckInRequest): Promise<CheckInResponse> {
@@ -53,6 +65,17 @@ export const checkInService = {
       success: boolean
       data: CheckInResponse
     }>('/appointments/check-in', request)
+    return response.data.data
+  },
+
+  /**
+   * Check out a visitor using QR code or SMS code
+   */
+  async checkOut(request: CheckInRequest): Promise<CheckInResponse> {
+    const response = await axiosInstance.post<{
+      success: boolean
+      data: CheckInResponse
+    }>('/appointments/check-out', request)
     return response.data.data
   },
 }

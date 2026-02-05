@@ -208,6 +208,45 @@ public class AppointmentController {
     }
 
     /**
+     * Validate a QR code or SMS code without performing check-in.
+     * 
+     * <p>Security personnel scan QR code or enter SMS code to view appointment details
+     * before deciding to check in the visitor.</p>
+     * 
+     * @param request validation request with QR or SMS code
+     * @return response with appointment details and validation status
+     */
+    @PreAuthorize("hasAnyRole('DOMAIN_SECURITY_CONTROL', 'DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PostMapping("/validate")
+    @Operation(summary = "Validate QR/SMS code", description = "Validate a QR code or SMS code and get appointment details without checking in")
+    public ResponseEntity<ApiResponse<CheckInResponse>> validateCode(
+            @Valid @RequestBody CheckInRequest request) {
+        
+        CheckInResponse response = appointmentService.validateCode(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * Check out a visitor using QR code or SMS code.
+     * 
+     * <p>Security personnel scan QR code or enter SMS code to check out visitors who are currently on premises.</p>
+     * 
+     * @param request check-out request
+     * @return check-out response with appointment details
+     */
+    @PreAuthorize("hasAnyRole('DOMAIN_SECURITY_CONTROL', 'DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PostMapping("/check-out")
+    @Operation(summary = "Check out visitor", description = "Check out a visitor who is currently on premises")
+    public ResponseEntity<ApiResponse<CheckInResponse>> checkOutVisitor(
+            @Valid @RequestBody CheckInRequest request) {
+        
+        CheckInResponse response = appointmentService.checkOutVisitor(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
      * Get all appointments for the currently authenticated user's email.
      * This endpoint allows users to view all appointments/invitations they have received
      * across all domains, regardless of whether they belong to those domains.

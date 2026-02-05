@@ -1,5 +1,6 @@
 package com.myvipass.appointment.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.myvipass.common.enums.AppointmentStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -55,6 +56,7 @@ public class CheckInResponse {
     private LocalDateTime checkedInAt;
     
     // Validation
+    @JsonProperty("isValid")
     private boolean isValid;
     private String validationMessage;
 }

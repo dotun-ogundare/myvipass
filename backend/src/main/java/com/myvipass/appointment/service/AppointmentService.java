@@ -637,5 +637,147 @@ public class AppointmentService {
             .status(appointment.getStatus())
             .build();
     }
+
+    /**
+     * Validate a QR code or SMS code without performing check-in.
+     * Returns appointment details and validation status.
+     * 
+     * @param request validation request with QR or SMS code
+     * @return response with appointment details and validation status
+     */
+    @Transactional(readOnly = true)
+    public CheckInResponse validateCode(CheckInRequest request) {
+        Long domainId = DomainContextHolder.getActiveDomainId();
+
+        log.info("Validating code for domain {}", domainId);
+
+        // Find appointment by QR or SMS code
+        Appointment appointment = findAppointmentByCode(request, domainId);
+
+        // Build response with appointment details
+        CheckInResponse response = buildCheckInResponse(appointment);
+        
+        // Check status-based validity
+        AppointmentStatus status = appointment.getStatus();
+        
+        if (status == AppointmentStatus.USED) {
+            response.setValid(false);
+            response.setValidationMessage("This QR code has already been used. The visitor has checked out.");
+            return response;
+        }
+        
+        if (status == AppointmentStatus.CANCELED) {
+            response.setValid(false);
+            response.setValidationMessage("This appointment has been canceled.");
+            return response;
+        }
+        
+        if (status == AppointmentStatus.EXPIRED) {
+            response.setValid(false);
+            response.setValidationMessage("This appointment has expired.");
+            return response;
+        }
+
+        // For CURRENT status (already checked in), allow checkout
+        if (status == AppointmentStatus.CURRENT) {
+            response.setValid(true);
+            response.setValidationMessage("Visitor is currently checked in. Ready for checkout.");
+            return response;
+        }
+
+        // For ACTIVE status, validate time window
+        if (status == AppointmentStatus.ACTIVE) {
+            LocalDateTime now = LocalDateTime.now();
+            
+            if (now.isBefore(appointment.getAppointmentStart())) {
+                response.setValid(false);
+                response.setValidationMessage("Appointment has not started yet. Start time: " + appointment.getAppointmentStart());
+                return response;
+            }
+
+            if (now.isAfter(appointment.getAppointmentEnd())) {
+                response.setValid(false);
+                response.setValidationMessage("Appointment has expired. End time: " + appointment.getAppointmentEnd());
+                return response;
+            }
+
+            response.setValid(true);
+            response.setValidationMessage("Valid appointment. Ready for check-in.");
+            return response;
+        }
+
+        // Unknown status
+        response.setValid(false);
+        response.setValidationMessage("Unknown appointment status: " + status);
+        return response;
+    }
+
+    /**
+     * Check out a visitor using QR code or SMS code.
+     * 
+     * @param request check-out request with QR or SMS code
+     * @return check-out response with appointment details
+     */
+    @Transactional
+    public CheckInResponse checkOutVisitor(CheckInRequest request) {
+        Long domainId = DomainContextHolder.getActiveDomainId();
+        DomainMembership securityOfficer = getCurrentUserMembership();
+
+        log.info("Processing check-out for domain {} by security officer {}", 
+                domainId, securityOfficer.getId());
+
+        // Find appointment by QR or SMS code
+        Appointment appointment = findAppointmentByCode(request, domainId);
+
+        // Build response with appointment details
+        CheckInResponse response = buildCheckInResponse(appointment);
+        
+        // Validate appointment can be checked out
+        if (appointment.getStatus() != AppointmentStatus.CURRENT) {
+            response.setValid(false);
+            if (appointment.getStatus() == AppointmentStatus.USED) {
+                response.setValidationMessage("Visitor has already been checked out.");
+            } else if (appointment.getStatus() == AppointmentStatus.ACTIVE) {
+                response.setValidationMessage("Visitor has not checked in yet. Cannot check out.");
+            } else {
+                response.setValidationMessage("Cannot check out. Current status: " + appointment.getStatus());
+            }
+            return response;
+        }
+
+        // Check out the visitor
+        appointment.checkOut();
+        
+        // Update security notes if provided
+        LocalDateTime now = LocalDateTime.now();
+        if (request.getSecurityNote() != null && !request.getSecurityNote().isBlank()) {
+            String existingNote = appointment.getSecurityNote() != null ? appointment.getSecurityNote() : "";
+            String timestamp = now.toString();
+            String newNote = existingNote + (existingNote.isBlank() ? "" : "\n\n") 
+                + "[" + timestamp + "] Check-out note: " + request.getSecurityNote();
+            appointment.setSecurityNote(newNote);
+        }
+
+        appointment = appointmentRepository.save(appointment);
+
+        // Log check-out event
+        AppointmentEvent event = AppointmentEvent.builder()
+            .appointment(appointment)
+            .eventType(AppointmentEventType.CHECKED_OUT)
+            .performedBy(securityOfficer)
+            .eventNote("Visitor checked out by security")
+            .build();
+        event.setDomainId(domainId);
+        appointmentEventRepository.save(event);
+
+        response.setValid(true);
+        response.setValidationMessage("Check-out successful");
+        response.setStatus(AppointmentStatus.USED);
+
+        log.info("Successfully checked out appointment {} for visitor {}", 
+                appointment.getId(), appointment.getVisitor().getFullName());
+
+        return response;
+    }
 }
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import {
   Box,
   Typography,
@@ -11,6 +12,7 @@ import {
   Pagination,
   Stack,
   Divider,
+  Button,
 } from '@mui/material'
 import {
   CalendarMonth,
@@ -21,14 +23,18 @@ import {
   Cancel,
   Schedule,
   HourglassEmpty,
+  Logout,
 } from '@mui/icons-material'
 import { appointmentService } from '../services/appointmentService'
+import { useAuth } from '../contexts/AuthContext'
 import type { Appointment, AppointmentStatus } from '../types'
 import { format } from 'date-fns'
 
 const MyAccessPage: React.FC = () => {
   const [page, setPage] = useState(0)
   const pageSize = 10
+  const navigate = useNavigate()
+  const { logout } = useAuth()
 
   const {
     data: appointmentsData,
@@ -84,6 +90,11 @@ const MyAccessPage: React.FC = () => {
     setPage(value - 1)
   }
 
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
+
   if (isLoading) {
     return (
       <Box
@@ -112,19 +123,34 @@ const MyAccessPage: React.FC = () => {
 
   return (
     <Box p={3}>
-      <Box mb={4}>
-        <Typography
-          variant="h4"
-          gutterBottom
-          sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+      <Box
+        mb={4}
+        display="flex"
+        justifyContent="space-between"
+        alignItems="flex-start"
+      >
+        <Box>
+          <Typography
+            variant="h4"
+            gutterBottom
+            sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+          >
+            <CalendarMonth fontSize="large" />
+            View My Access
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            All invitations and appointments that have been sent to your email
+            address
+          </Typography>
+        </Box>
+        <Button
+          variant="outlined"
+          color="error"
+          startIcon={<Logout />}
+          onClick={handleLogout}
         >
-          <CalendarMonth fontSize="large" />
-          View My Access
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          All invitations and appointments that have been sent to your email
-          address
-        </Typography>
+          Logout
+        </Button>
       </Box>
 
       {appointments.length === 0 ? (
