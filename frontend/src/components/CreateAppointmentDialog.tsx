@@ -422,7 +422,7 @@ export default function CreateAppointmentDialog({
                 InputLabelProps={{ shrink: true }}
               />
             </Grid>
-            <Grid size={12}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
                 multiline
@@ -432,6 +432,18 @@ export default function CreateAppointmentDialog({
                 onChange={(e) => setPurpose(e.target.value)}
                 disabled={loading}
                 placeholder="e.g., Business meeting, Personal visit, Delivery..."
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <TextField
+                fullWidth
+                multiline
+                rows={2}
+                label="Note for Visitor"
+                value={visitorNote}
+                onChange={(e) => setVisitorNote(e.target.value)}
+                disabled={loading}
+                placeholder="Instructions or information for the visitor..."
               />
             </Grid>
           </Grid>
@@ -486,19 +498,7 @@ export default function CreateAppointmentDialog({
                 fullWidth
                 multiline
                 rows={2}
-                label="Note for Visitor"
-                value={visitorNote}
-                onChange={(e) => setVisitorNote(e.target.value)}
-                disabled={loading}
-                placeholder="Instructions or information for the visitor..."
-              />
-            </Grid>
-            <Grid size={12}>
-              <TextField
-                fullWidth
-                multiline
-                rows={2}
-                label="Security Note"
+                label="⚠️ Note to Security"
                 value={securityNote}
                 onChange={(e) => setSecurityNote(e.target.value)}
                 disabled={loading}
@@ -509,12 +509,36 @@ export default function CreateAppointmentDialog({
                       fontSize="small"
                       sx={{
                         mr: 1,
-                        color: 'action.active',
+                        color: 'error.main',
                         alignSelf: 'flex-start',
                         mt: 1,
                       }}
                     />
                   ),
+                }}
+                InputLabelProps={{
+                  sx: {
+                    color: 'error.main',
+                    fontWeight: 600,
+                    '&.Mui-focused': {
+                      color: 'error.main',
+                    },
+                  },
+                }}
+                sx={{
+                  '& .MuiOutlinedInput-root': {
+                    '& fieldset': {
+                      borderColor: 'rgba(220, 38, 38, 0.3)',
+                    },
+                    '&:hover fieldset': {
+                      borderColor: 'error.main',
+                    },
+                    '&.Mui-focused fieldset': {
+                      borderColor: 'error.main',
+                    },
+                  },
+                  bgcolor: 'rgba(220, 38, 38, 0.03)',
+                  borderRadius: 1,
                 }}
               />
             </Grid>
@@ -621,8 +645,8 @@ export default function CreateAppointmentDialog({
                 ? 'Updating...'
                 : 'Creating...'
               : editingAppointment
-              ? 'Update Appointment'
-              : 'Create Appointment'}
+                ? 'Update Appointment'
+                : 'Create Appointment'}
           </Button>
         </DialogActions>
       </form>

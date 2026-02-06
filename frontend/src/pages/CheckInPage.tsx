@@ -36,7 +36,7 @@ import {
   Logout,
 } from '@mui/icons-material'
 import { format, parseISO } from 'date-fns'
-import { Layout } from '../components/Layout'
+import { useAuth } from '../contexts/AuthContext'
 import {
   checkInService,
   type CheckInRequest,
@@ -266,7 +266,43 @@ export default function CheckInPage() {
   }, [])
 
   return (
-    <Layout>
+    <Box sx={{ minHeight: '100vh', bgcolor: '#f5f7fa' }}>
+      {/* Minimal Header - No navigation menus */}
+      <Box
+        sx={{
+          bgcolor: '#667eea',
+          color: 'white',
+          py: 1.5,
+          px: 3,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Business sx={{ fontSize: 28 }} />
+          <Typography variant="h6" fontWeight="bold">
+            ViPass
+          </Typography>
+        </Box>
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<ArrowBack />}
+          onClick={() => navigate('/')}
+          sx={{
+            color: 'white',
+            borderColor: 'rgba(255,255,255,0.5)',
+            '&:hover': {
+              borderColor: 'white',
+              bgcolor: 'rgba(255,255,255,0.1)',
+            },
+          }}
+        >
+          Back to Dashboard
+        </Button>
+      </Box>
+
       <Container maxWidth="md" sx={{ py: 4 }}>
         {/* Header */}
         <Paper
@@ -898,6 +934,6 @@ export default function CheckInPage() {
           </DialogActions>
         </Dialog>
       </Container>
-    </Layout>
+    </Box>
   )
 }

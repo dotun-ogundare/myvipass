@@ -74,6 +74,7 @@ export interface SelectDomainResponse {
   expiresIn: number
   domainId: number
   domainName: string
+  domainType?: string
   roles: string
   permissions?: string
 }

@@ -19,7 +19,7 @@ import {
   ArrowBack,
 } from '@mui/icons-material'
 import { useNavigate } from 'react-router-dom'
-import { Layout } from '../components/Layout'
+import { ModernLayout } from '../components/ModernLayout'
 import { useAuth } from '../contexts/AuthContext'
 import AppointmentList from '../components/AppointmentList'
 import CreateAppointmentDialog from '../components/CreateAppointmentDialog'
@@ -147,7 +147,7 @@ export default function AppointmentsPage() {
   const roleLabel = getUserRoleLabel(userRole)
 
   return (
-    <Layout>
+    <ModernLayout>
       <Container maxWidth="xl" sx={{ py: 4 }}>
         {/* Welcome Header */}
         <Paper
@@ -287,6 +287,6 @@ export default function AppointmentsPage() {
           onCancel={handleCancelAppointment}
         />
       </Container>
-    </Layout>
+    </ModernLayout>
   )
 }

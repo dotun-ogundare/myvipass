@@ -29,6 +29,7 @@ import {
 } from '@mui/icons-material'
 import { useAuth } from '../contexts/AuthContext'
 import { apiClient } from '../lib/axios'
+import { DomainSelectionDialog } from '../components/DomainSelectionDialog'
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -54,8 +55,14 @@ export function LoginPage() {
   const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false)
   const [forgotPasswordSuccess, setForgotPasswordSuccess] = useState(false)
   const [forgotPasswordError, setForgotPasswordError] = useState<string | null>(
-    null
+    null,
   )
+
+  // Domain selection dialog state
+  const [domainSelectionOpen, setDomainSelectionOpen] = useState(false)
+  const [loginDomains, setLoginDomains] = useState<
+    typeof auth.availableDomains
+  >([])
 
   const {
     control,
@@ -75,10 +82,8 @@ export function LoginPage() {
     setError(null)
 
     try {
-      const { isSuperAdmin, noDomainAccess } = await auth.login(
-        data.email,
-        data.password
-      )
+      const { isSuperAdmin, noDomainAccess, availableDomains } =
+        await auth.login(data.email, data.password)
 
       // Users with no domain access go to my-access page
       if (noDomainAccess) {
@@ -89,20 +94,36 @@ export function LoginPage() {
       // Super admins go directly to admin dashboard
       if (isSuperAdmin) {
         navigate('/')
+        return
+      }
+
+      // Always show domain selection dialog for users with domains
+      // Store domains locally to avoid race condition with React state
+      if (availableDomains.length > 0) {
+        setLoginDomains(availableDomains)
+        setDomainSelectionOpen(true)
       } else {
-        // Regular users select domain
-        navigate('/select-domain')
+        // No domains available
+        navigate('/my-access')
       }
     } catch (err: any) {
       console.error('Login failed:', err)
       setError(
         err.response?.data?.message ||
           err.message ||
-          'Invalid email or password. Please try again.'
+          'Invalid email or password. Please try again.',
       )
     } finally {
       setIsLoading(false)
     }
+  }
+
+  const handleDomainSelect = async (domainId: number) => {
+    // Use loginDomains which we stored from the login response
+    await auth.selectDomain(domainId, undefined, loginDomains)
+    setDomainSelectionOpen(false)
+    // Force a full page reload to ensure state is properly initialized from localStorage
+    window.location.href = '/'
   }
 
   const handleForgotPassword = async () => {
@@ -390,6 +411,14 @@ export function LoginPage() {
             )}
           </DialogActions>
         </Dialog>
+
+        {/* Domain Selection Dialog */}
+        <DomainSelectionDialog
+          open={domainSelectionOpen}
+          availableDomains={loginDomains}
+          onSelectDomain={handleDomainSelect}
+          isLoginSelection={true}
+        />
       </Container>
     </Box>
   )

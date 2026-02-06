@@ -21,6 +21,7 @@ import AppointmentsPage from './pages/AppointmentsPage'
 import SecurityDashboard from './pages/SecurityDashboard'
 import CheckInPage from './pages/CheckInPage'
 import MyAccessPage from './pages/MyAccessPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 // Create a client for React Query
 const queryClient = new QueryClient({
@@ -155,6 +156,16 @@ function App() {
                 element={
                   <ProtectedRoute allowNoDomainAccess>
                     <MyAccessPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Settings Page - Account, Password, and Domain Settings */}
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute requireDomain>
+                    <SettingsPage />
                   </ProtectedRoute>
                 }
               />

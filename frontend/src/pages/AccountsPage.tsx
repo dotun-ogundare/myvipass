@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAccounts, useSearchAccounts } from '../hooks/useAccounts'
-import { Layout } from '../components/Layout'
+import { ModernLayout } from '../components/ModernLayout'
 import { AccountStatus } from '../types'
 
 export const AccountsPage: React.FC = () => {
@@ -29,7 +29,7 @@ export const AccountsPage: React.FC = () => {
   }
 
   return (
-    <Layout>
+    <ModernLayout>
       <div className="page-header">
         <h1 className="page-title">Accounts</h1>
         <Link to="/register" className="btn btn-primary">
@@ -149,6 +149,6 @@ export const AccountsPage: React.FC = () => {
           </>
         )}
       </div>
-    </Layout>
+    </ModernLayout>
   )
 }

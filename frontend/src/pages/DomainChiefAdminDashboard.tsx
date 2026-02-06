@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { Layout } from '../components/Layout'
+import React, { useState, useEffect } from 'react'
+import { ModernLayout } from '../components/ModernLayout'
 import { useAuth } from '../contexts/AuthContext'
 import { useMembershipsByDomain } from '../hooks/useMemberships'
 import { useDomain } from '../hooks/useDomains'
@@ -45,35 +45,76 @@ import {
   Visibility,
   ToggleOn,
   ToggleOff,
-  ExpandMore,
-  ExpandLess,
-  SwapHoriz,
   Info,
   DeleteOutline,
   WarningAmber as WarningAmberIcon,
+  NotificationsOutlined,
+  AddOutlined,
+  RefreshOutlined,
 } from '@mui/icons-material'
 import { membershipService } from '../services/membershipService'
 import { accountService } from '../services/accountService'
 import { domainService } from '../services/domainService'
 import { MembershipStatus } from '../types'
+import type { Appointment, CreateAppointmentRequest } from '../types'
+import { AppointmentStatus } from '../types'
+import { appointmentService } from '../services/appointmentService'
+import AppointmentList from '../components/AppointmentList'
+import CreateAppointmentDialog from '../components/CreateAppointmentDialog'
+import AppointmentDetailDialog from '../components/AppointmentDetailDialog'
 import {
   formatRoles as formatRolesUtil,
   getAvailableRoleOptions,
   getRoleDisplayName,
   getRoleFullTitle,
 } from '../utils/roleDisplayUtils'
+import type { DomainOption } from '../types'
 
 export const DomainChiefAdminDashboard: React.FC = () => {
-  const { activeDomain, user, availableDomains, selectDomain } = useAuth()
+  const { activeDomain, user } = useAuth()
   const [page, setPage] = useState(0)
   const size = 20
 
+  // Fallback to localStorage if context doesn't have activeDomain yet
+  const [localDomain, setLocalDomain] = useState<DomainOption | null>(null)
+
+  useEffect(() => {
+    if (!activeDomain) {
+      const storedDomain = localStorage.getItem('activeDomain')
+      if (storedDomain) {
+        try {
+          const parsed = JSON.parse(storedDomain)
+          console.log(
+            'DomainChiefAdminDashboard - Loading domain from localStorage:',
+            parsed,
+          )
+          setLocalDomain(parsed)
+        } catch (e) {
+          console.error('Failed to parse stored domain:', e)
+        }
+      }
+    } else {
+      setLocalDomain(null)
+    }
+  }, [activeDomain])
+
+  // Use activeDomain from context, or fall back to localStorage
+  const effectiveDomain = activeDomain || localDomain
+
+  console.log('DomainChiefAdminDashboard render:', {
+    activeDomain,
+    localDomain,
+    effectiveDomain,
+    user,
+    domainId: effectiveDomain?.domainId,
+  })
+
   // Check if user is chief admin (vs regular admin)
   const checkRole = (roleToCheck: string): boolean => {
-    if (!activeDomain?.roles) return false
-    const rolesStr = Array.isArray(activeDomain.roles)
-      ? activeDomain.roles.join(',')
-      : String(activeDomain.roles)
+    if (!effectiveDomain?.roles) return false
+    const rolesStr = Array.isArray(effectiveDomain.roles)
+      ? effectiveDomain.roles.join(',')
+      : String(effectiveDomain.roles)
     return rolesStr.includes(roleToCheck)
   }
 
@@ -81,23 +122,45 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const isDomainAdmin = checkRole('DOMAIN_ADMIN')
 
   // Fetch domain details and members
-  const { data: domainData } = useDomain(activeDomain?.domainId || 0)
+  const { data: domainData } = useDomain(effectiveDomain?.domainId || 0)
   const {
     data: membersData,
     isLoading: membersLoading,
     error: membersError,
     refetch: refetchMembers,
-  } = useMembershipsByDomain(activeDomain?.domainId || 0, page, size)
+  } = useMembershipsByDomain(effectiveDomain?.domainId || 0, page, size)
 
   const domain = domainData?.data
 
+  // Create a displayDomain that uses the full domain when available,
+  // or falls back to basic info from effectiveDomain for ordinary users
+  // (who can't access the /domains/{id} API due to @RequiresDomainAdmin restriction)
+  const displayDomain =
+    domain ||
+    (effectiveDomain
+      ? {
+          id: effectiveDomain.domainId,
+          name: effectiveDomain.domainName,
+          type: effectiveDomain.domainType,
+          logoUrl: null,
+          address: '',
+          city: '',
+          state: '',
+          country: '',
+          contactEmail: '',
+          phone: '',
+          info: '',
+          status: 'ACTIVE', // Assume active if we can't fetch status
+        }
+      : null)
+
   // Check if domain is suspended
-  const isDomainSuspended = domain?.status === 'SUSPENDED'
+  const isDomainSuspended = displayDomain?.status === 'SUSPENDED'
 
   // Helper function to get domain type name
   const getDomainTypeName = () => {
-    if (!domain?.type) return 'domain'
-    switch (domain.type) {
+    if (!displayDomain?.type) return 'domain'
+    switch (displayDomain.type) {
       case 'ESTATE':
         return 'estate'
       case 'EVENT_CENTER':
@@ -117,7 +180,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const [snackbarOpen, setSnackbarOpen] = useState(false)
   const [snackbarMessage, setSnackbarMessage] = useState('')
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
-    'success'
+    'success',
   )
 
   // Form state
@@ -161,13 +224,6 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   })
   const [profileLoading, setProfileLoading] = useState(false)
 
-  // Info expansion state
-  const [infoExpanded, setInfoExpanded] = useState(false)
-
-  // Domain switch dialog state
-  const [switchDomainDialogOpen, setSwitchDomainDialogOpen] = useState(false)
-  const [switchDomainLoading, setSwitchDomainLoading] = useState(false)
-
   // Edit domain dialog state
   const [editDomainDialogOpen, setEditDomainDialogOpen] = useState(false)
   const [editDomainLoading, setEditDomainLoading] = useState(false)
@@ -184,13 +240,92 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const [domainLogoFile, setDomainLogoFile] = useState<File | null>(null)
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
 
-  if (!activeDomain) {
+  // Appointment state
+  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false)
+  const [appointmentsError, setAppointmentsError] = useState<string | null>(
+    null,
+  )
+  const [createAppointmentDialogOpen, setCreateAppointmentDialogOpen] =
+    useState(false)
+  const [appointmentDetailDialogOpen, setAppointmentDetailDialogOpen] =
+    useState(false)
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<
+    string | null
+  >(null)
+  const [editingAppointment, setEditingAppointment] =
+    useState<Appointment | null>(null)
+
+  // Load appointments on mount and when effectiveDomain changes
+  useEffect(() => {
+    if (effectiveDomain?.domainId) {
+      loadAppointments()
+    }
+  }, [effectiveDomain?.domainId])
+
+  const loadAppointments = async () => {
+    setAppointmentsLoading(true)
+    setAppointmentsError(null)
+    try {
+      // Always load appointments created by the logged-in user (they are the host)
+      const data = await appointmentService.getMyAppointments()
+      setAppointments(data)
+    } catch (err: any) {
+      setAppointmentsError(
+        err.response?.data?.message || 'Failed to load appointments',
+      )
+    } finally {
+      setAppointmentsLoading(false)
+    }
+  }
+
+  const handleCreateAppointment = async (request: CreateAppointmentRequest) => {
+    try {
+      await appointmentService.createAppointment(request)
+      setCreateAppointmentDialogOpen(false)
+      setEditingAppointment(null)
+      loadAppointments()
+    } catch (err: any) {
+      throw err
+    }
+  }
+
+  const handleViewAppointment = (appointment: Appointment) => {
+    setSelectedAppointmentId(appointment.id)
+    setAppointmentDetailDialogOpen(true)
+  }
+
+  const handleEditAppointment = (appointment: Appointment) => {
+    setEditingAppointment(appointment)
+    setAppointmentDetailDialogOpen(false)
+    setCreateAppointmentDialogOpen(true)
+  }
+
+  const handleCancelAppointment = async (appointmentId: string) => {
+    try {
+      await appointmentService.cancelAppointment(appointmentId)
+      loadAppointments()
+    } catch (err: any) {
+      setSnackbarMessage(
+        err.response?.data?.message || 'Failed to cancel appointment',
+      )
+      setSnackbarSeverity('error')
+      setSnackbarOpen(true)
+    }
+  }
+
+  const handleAppointmentCreateDialogClose = () => {
+    setCreateAppointmentDialogOpen(false)
+    setEditingAppointment(null)
+  }
+
+  if (!effectiveDomain) {
     return (
-      <Layout>
+      <ModernLayout>
         <Alert severity="warning">
           No active domain. Please select a domain first.
         </Alert>
-      </Layout>
+      </ModernLayout>
     )
   }
 
@@ -223,7 +358,8 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   const isMemberAdmin = (membership: any): boolean => {
     if (!membership.roles) return false
     return membership.roles.some(
-      (role: string) => role.includes('DOMAIN_ADMIN') && !role.includes('CHIEF')
+      (role: string) =>
+        role.includes('DOMAIN_ADMIN') && !role.includes('CHIEF'),
     )
   }
 
@@ -243,7 +379,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
         roleValue = 'CHIEF_ADMIN'
       } else if (
         membership.roles.some(
-          (r: string) => r.includes('ADMIN') && !r.includes('CHIEF')
+          (r: string) => r.includes('ADMIN') && !r.includes('CHIEF'),
         )
       ) {
         roleValue = 'ADMIN'
@@ -278,13 +414,13 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           currentRole = 'CHIEF_ADMIN'
         } else if (
           selectedMember.roles.some(
-            (r: string) => r.includes('ADMIN') && !r.includes('CHIEF')
+            (r: string) => r.includes('ADMIN') && !r.includes('CHIEF'),
           )
         ) {
           currentRole = 'ADMIN'
         } else if (
           selectedMember.roles.some((r: string) =>
-            r.includes('SECURITY_CONTROL')
+            r.includes('SECURITY_CONTROL'),
           )
         ) {
           currentRole = 'SECURITY_CONTROL'
@@ -318,7 +454,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update member'
+        error.response?.data?.message || 'Failed to update member',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -352,7 +488,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to toggle member status'
+        error.response?.data?.message || 'Failed to toggle member status',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -380,7 +516,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     try {
       await membershipService.removeMember(memberToRemove.id)
       setSnackbarMessage(
-        'Member removed successfully and has been notified via email'
+        'Member removed successfully and has been notified via email',
       )
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
@@ -389,7 +525,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to remove member'
+        error.response?.data?.message || 'Failed to remove member',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -430,36 +566,12 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       // Optionally refresh user data here if needed
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update profile'
+        error.response?.data?.message || 'Failed to update profile',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
     } finally {
       setProfileLoading(false)
-    }
-  }
-
-  // Domain switch handler
-  const handleSwitchDomain = async (domainId: number) => {
-    if (!user?.accountId) return
-
-    setSwitchDomainLoading(true)
-    try {
-      await selectDomain(domainId, user.accountId)
-      setSnackbarMessage('Domain switched successfully')
-      setSnackbarSeverity('success')
-      setSnackbarOpen(true)
-      setSwitchDomainDialogOpen(false)
-      // The page will automatically update due to the activeDomain change
-      window.location.reload() // Reload to refresh all data for the new domain
-    } catch (error: any) {
-      setSnackbarMessage(
-        error.response?.data?.message || 'Failed to switch domain'
-      )
-      setSnackbarSeverity('error')
-      setSnackbarOpen(true)
-    } finally {
-      setSwitchDomainLoading(false)
     }
   }
 
@@ -490,20 +602,20 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   }
 
   const handleEditDomainSubmit = async () => {
-    if (!domain) return
+    if (!displayDomain) return
 
     setEditDomainLoading(true)
     try {
       if (domainLogoFile) {
         // Update with logo
         await domainService.updateDomainWithFormData(
-          domain.id,
+          displayDomain.id,
           editDomainFormData,
-          domainLogoFile
+          domainLogoFile,
         )
       } else {
         // Update without logo
-        await domainService.updateDomain(domain.id, editDomainFormData)
+        await domainService.updateDomain(displayDomain.id, editDomainFormData)
       }
       setSnackbarMessage('Domain updated successfully')
       setSnackbarSeverity('success')
@@ -518,7 +630,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
       window.location.reload()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update domain'
+        error.response?.data?.message || 'Failed to update domain',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -554,10 +666,10 @@ export const DomainChiefAdminDashboard: React.FC = () => {
             : []
 
           const hasChiefAdminRole = memberRoles.some((role) =>
-            String(role).includes('CHIEF_ADMIN')
+            String(role).includes('CHIEF_ADMIN'),
           )
           const hasSecurityRole = memberRoles.some((role) =>
-            String(role).includes('SECURITY')
+            String(role).includes('SECURITY'),
           )
 
           if (hasChiefAdminRole || hasSecurityRole) return false
@@ -647,14 +759,14 @@ export const DomainChiefAdminDashboard: React.FC = () => {
         fullName: formData.fullName,
         email: formData.email,
         phone: formData.phone || undefined,
-        domainId: activeDomain.domainId,
+        domainId: effectiveDomain.domainId,
         role: formData.role,
         membershipUnit: formData.membershipUnit || undefined,
         membershipPosition: formData.membershipPosition || undefined,
       })
 
       setSnackbarMessage(
-        `Member added successfully! Setup email sent to ${formData.email}`
+        `Member added successfully! Setup email sent to ${formData.email}`,
       )
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
@@ -671,7 +783,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
     } catch (error: any) {
       setSnackbarMessage(
         error.response?.data?.message ||
-          'Failed to add member. Please try again.'
+          'Failed to add member. Please try again.',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -681,7 +793,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
   }
 
   return (
-    <Layout>
+    <ModernLayout>
       <Box sx={{ p: 3 }}>
         {/* Suspension Alert Banner */}
         {isDomainSuspended && (
@@ -700,376 +812,168 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           </Alert>
         )}
 
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            mb: 3,
-          }}
-        >
-          <Typography
-            variant="h3"
-            component="h1"
-            sx={{ fontWeight: 700, letterSpacing: '0.05em' }}
+        {/* Domain Header - Apify Console Style */}
+        {/* Use displayDomain which falls back to effectiveDomain for ordinary users */}
+        {displayDomain && (
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              mb: 4,
+            }}
           >
-            {getRoleFullTitle(activeDomain?.roles || '', domain?.type)}
-          </Typography>
-        </Box>
-
-        {/* Domain Information Card */}
-        {domain && (
-          <Card sx={{ mb: 3 }}>
-            <CardContent sx={{ p: 3 }}>
+            {/* Left Side - Logo, Domain Info, Beta & Email */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+              {/* Logo - Circular */}
               <Box
                 sx={{
+                  width: 120,
+                  height: 120,
+                  borderRadius: '50%',
+                  overflow: 'hidden',
+                  border: '3px solid',
+                  borderColor: 'divider',
+                  bgcolor: displayDomain.logoUrl
+                    ? 'transparent'
+                    : 'primary.main',
                   display: 'flex',
-                  gap: 3,
-                  flexDirection: { xs: 'column', md: 'row' },
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
                 }}
               >
-                {/* Logo Section - Left Side */}
-                {domain.logoUrl && (
-                  <Box
+                {displayDomain.logoUrl ? (
+                  <img
+                    src={
+                      displayDomain.logoUrl.startsWith('http')
+                        ? displayDomain.logoUrl
+                        : `http://localhost:8080/api/v1/uploads${displayDomain.logoUrl}`
+                    }
+                    alt={displayDomain.name}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                    }}
+                  />
+                ) : (
+                  <Typography
                     sx={{
-                      width: { xs: '100%', md: 180 },
-                      height: { xs: 140, md: 'auto' },
-                      flexShrink: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: 2,
-                      overflow: 'hidden',
-                      bgcolor: 'background.paper',
-                      border: '1px solid',
-                      borderColor: 'divider',
-                      p: 2,
+                      fontSize: '3rem',
+                      fontWeight: 700,
+                      color: '#fff',
                     }}
                   >
-                    <img
-                      src={
-                        domain.logoUrl.startsWith('http')
-                          ? domain.logoUrl
-                          : `http://localhost:8080/api/v1/uploads${domain.logoUrl}`
-                      }
-                      alt={`${domain.name} logo`}
-                      style={{
-                        maxWidth: '100%',
-                        maxHeight: '100%',
-                        objectFit: 'contain',
-                      }}
-                      onError={(e) => {
-                        console.error('Logo failed to load:', domain.logoUrl)
-                        e.currentTarget.style.display = 'none'
-                      }}
-                    />
-                  </Box>
+                    {displayDomain.name?.charAt(0).toUpperCase()}
+                  </Typography>
                 )}
+              </Box>
 
-                {/* Right Side - All Content */}
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  {/* Top Row: Domain Name & Chips on Left, User Info on Right */}
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      mb: 3,
-                      gap: 2,
-                    }}
+              {/* Domain Name & Type/Status */}
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Typography
+                    variant="h3"
+                    component="h1"
+                    sx={{ fontWeight: 700, lineHeight: 1.2 }}
                   >
-                    {/* Domain Name and Chips */}
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography
-                        variant="h4"
-                        component="h1"
-                        gutterBottom
-                        sx={{ fontWeight: 600 }}
-                      >
-                        {domain.name}
-                        {/* Only domain chief admin can edit domain details */}
-                        {isDomainChiefAdmin && (
-                          <Tooltip
-                            title={
-                              isDomainSuspended
-                                ? `${getDomainTypeName()} is suspended`
-                                : 'Edit Domain Details'
-                            }
-                          >
-                            <span>
-                              <IconButton
-                                size="small"
-                                onClick={() => {
-                                  setEditDomainFormData({
-                                    name: domain.name,
-                                    address: domain.address,
-                                    city: domain.city || '',
-                                    state: domain.state || '',
-                                    country: domain.country || '',
-                                    contactEmail: domain.contactEmail,
-                                    contactPhone: domain.phone || '',
-                                    info: domain.info || '',
-                                  })
-                                  setDomainLogoFile(null)
-                                  if (logoPreviewUrl) {
-                                    URL.revokeObjectURL(logoPreviewUrl)
-                                    setLogoPreviewUrl(null)
-                                  }
-                                  setEditDomainDialogOpen(true)
-                                }}
-                                sx={{ ml: 1 }}
-                                disabled={isDomainSuspended}
-                              >
-                                <Edit fontSize="small" />
-                              </IconButton>
-                            </span>
-                          </Tooltip>
-                        )}
-                      </Typography>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          gap: 1,
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Chip
-                          icon={<Business />}
-                          label={domain.type
-                            .split('_')
-                            .map(
-                              (word) =>
-                                word.charAt(0) + word.slice(1).toLowerCase()
-                            )
-                            .join(' ')}
-                          size="small"
-                          variant="outlined"
-                        />
-                        <Chip
-                          label={domain.status}
-                          color={
-                            domain.status === 'ACTIVE' ? 'success' : 'default'
-                          }
-                          size="small"
-                        />
-                        <Chip
-                          label={`${domain.activeMemberCount || 0} Members`}
-                          size="small"
-                          variant="outlined"
-                        />
-                      </Box>
-                    </Box>
-
-                    {/* User Info */}
-                    <Box
-                      sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}
+                    {displayDomain.name}
+                  </Typography>
+                  {/* Only domain chief admin can edit domain details */}
+                  {isDomainChiefAdmin && (
+                    <Tooltip
+                      title={
+                        isDomainSuspended
+                          ? `${getDomainTypeName()} is suspended`
+                          : 'Edit Domain Details'
+                      }
                     >
-                      <Box sx={{ textAlign: 'right' }}>
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          display="block"
-                          sx={{ fontWeight: 600 }}
+                      <span>
+                        <IconButton
+                          size="small"
+                          onClick={() => {
+                            setEditDomainFormData({
+                              name: displayDomain.name,
+                              address: displayDomain.address,
+                              city: displayDomain.city || '',
+                              state: displayDomain.state || '',
+                              country: displayDomain.country || '',
+                              contactEmail: displayDomain.contactEmail,
+                              contactPhone: displayDomain.phone || '',
+                              info: displayDomain.info || '',
+                            })
+                            setDomainLogoFile(null)
+                            if (logoPreviewUrl) {
+                              URL.revokeObjectURL(logoPreviewUrl)
+                              setLogoPreviewUrl(null)
+                            }
+                            setEditDomainDialogOpen(true)
+                          }}
+                          disabled={isDomainSuspended}
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': { color: 'primary.main' },
+                          }}
                         >
-                          Welcome,
-                        </Typography>
-                        <Typography
-                          variant="body1"
-                          fontWeight={600}
-                          display="block"
-                        >
-                          {user?.fullName || 'User'}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          display="block"
-                        >
-                          {user?.email}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          color="primary.main"
-                          display="block"
-                          sx={{ fontWeight: 600, mt: 0.5 }}
-                        >
-                          {formatRole(activeDomain?.roles || '')}
-                        </Typography>
-                      </Box>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 1,
-                        }}
-                      >
-                        <Tooltip
-                          title={
-                            isDomainSuspended
-                              ? `${getDomainTypeName()} is suspended`
-                              : 'Edit My Profile'
-                          }
-                        >
-                          <span>
-                            <IconButton
-                              color="primary"
-                              onClick={handleOpenProfile}
-                              size="small"
-                              disabled={isDomainSuspended}
-                              sx={{
-                                bgcolor: 'grey.100',
-                                '&:hover': { bgcolor: 'grey.200' },
-                              }}
-                            >
-                              <Edit fontSize="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                        <Tooltip title="Switch Domain">
-                          <IconButton
-                            color="primary"
-                            onClick={() => setSwitchDomainDialogOpen(true)}
-                            size="small"
-                            sx={{
-                              bgcolor: 'primary.light',
-                              '&:hover': {
-                                bgcolor: 'primary.main',
-                                color: 'white',
-                              },
-                            }}
-                          >
-                            <SwapHoriz fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </Box>
-                    </Box>
-                  </Box>
-
-                  {/* Information & Address Grid */}
-                  <Grid container spacing={2}>
-                    <Grid size={6}>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{
-                          textTransform: 'uppercase',
-                          fontWeight: 600,
-                          display: 'block',
-                          mb: 1,
-                        }}
-                      >
-                        Information
-                      </Typography>
-                      {domain.info ? (
-                        <Box>
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              whiteSpace: 'pre-line',
-                              lineHeight: 1.6,
-                            }}
-                          >
-                            {infoExpanded
-                              ? domain.info
-                              : domain.info.length > 50
-                              ? `${domain.info.substring(0, 50)}...`
-                              : domain.info}
-                          </Typography>
-                          {domain.info.length > 50 && (
-                            <IconButton
-                              size="small"
-                              onClick={() => setInfoExpanded(!infoExpanded)}
-                              sx={{ mt: 0.5 }}
-                            >
-                              {infoExpanded ? (
-                                <ExpandLess fontSize="small" />
-                              ) : (
-                                <ExpandMore fontSize="small" />
-                              )}
-                            </IconButton>
-                          )}
-                        </Box>
-                      ) : (
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ fontStyle: 'italic' }}
-                        >
-                          No information available
-                        </Typography>
-                      )}
-                    </Grid>
-
-                    <Grid size={6}>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{
-                          textTransform: 'uppercase',
-                          fontWeight: 600,
-                          display: 'block',
-                          mb: 1,
-                        }}
-                      >
-                        Address
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          lineHeight: 1.6,
-                        }}
-                      >
-                        {domain.address}
-                        {domain.city && (
-                          <>
-                            <br />
-                            {domain.city}
-                            {domain.state && `, ${domain.state}`}
-                          </>
-                        )}
-                        {domain.country && (
-                          <>
-                            <br />
-                            {domain.country}
-                          </>
-                        )}
-                      </Typography>
-                    </Grid>
-                  </Grid>
+                          <Edit fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  )}
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Chip
+                    icon={<Business sx={{ fontSize: '1rem !important' }} />}
+                    label={displayDomain.type
+                      .split('_')
+                      .map(
+                        (word: string) =>
+                          word.charAt(0) + word.slice(1).toLowerCase(),
+                      )
+                      .join(' ')}
+                    size="medium"
+                    variant="outlined"
+                    sx={{ height: 28, width: 'fit-content' }}
+                  />
+                  <Tooltip title="Notifications">
+                    <IconButton
+                      size="small"
+                      sx={{
+                        color: 'text.secondary',
+                        '&:hover': {
+                          color: 'primary.main',
+                          bgcolor: 'rgba(102, 126, 234, 0.08)',
+                        },
+                      }}
+                    >
+                      <NotificationsOutlined />
+                    </IconButton>
+                  </Tooltip>
                 </Box>
               </Box>
-            </CardContent>
-          </Card>
+            </Box>
+
+            {/* Right Side - User Role */}
+            <Box sx={{ textAlign: 'right' }}>
+              <Typography
+                variant="h4"
+                sx={{
+                  fontWeight: 700,
+                  color: 'primary.main',
+                  letterSpacing: '0.02em',
+                }}
+              >
+                {getRoleFullTitle(effectiveDomain?.roles || '', domain?.type)}
+              </Typography>
+            </Box>
+          </Box>
         )}
 
-        {/* Members Section */}
-        {domain && (
-          <Card>
-            <CardContent>
-              <Grid container spacing={2} sx={{ mb: 2 }}>
-                <Grid size={12}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Chip
-                      label={`Status: ${domain.status}`}
-                      color={domain.status === 'ACTIVE' ? 'success' : 'default'}
-                      size="small"
-                    />
-                    <Chip
-                      label={`${domain.activeMemberCount || 0} Active Members`}
-                      icon={<Person />}
-                      size="small"
-                    />
-                  </Box>
-                </Grid>
-              </Grid>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Members Table */}
-        <Card>
-          <CardContent>
+        {/* Visitation Schedules - Appointments Table */}
+        {displayDomain && (
+          <Box sx={{ mt: 0 }}>
+            {/* Header with title and actions */}
             <Box
               sx={{
                 display: 'flex',
@@ -1078,343 +982,76 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                 mb: 2,
               }}
             >
-              <Typography variant="h6" component="h2">
-                Members
-              </Typography>
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<Add />}
-                onClick={() => setAddMemberDialogOpen(true)}
-                disabled={isDomainSuspended}
+              <Typography
+                variant="h5"
+                component="h2"
+                sx={{ fontWeight: 600, color: 'text.primary' }}
               >
-                Add Member
-              </Button>
+                Visitation Schedules
+              </Typography>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Tooltip title="Refresh">
+                  <IconButton
+                    onClick={loadAppointments}
+                    disabled={appointmentsLoading || isDomainSuspended}
+                    size="small"
+                    sx={{
+                      color: 'text.secondary',
+                      '&:hover': {
+                        color: 'primary.main',
+                        bgcolor: 'rgba(102, 126, 234, 0.08)',
+                      },
+                    }}
+                  >
+                    <RefreshOutlined />
+                  </IconButton>
+                </Tooltip>
+                <Button
+                  variant="contained"
+                  startIcon={<AddOutlined />}
+                  onClick={() => setCreateAppointmentDialogOpen(true)}
+                  disabled={isDomainSuspended}
+                  size="small"
+                  sx={{
+                    textTransform: 'none',
+                    fontWeight: 500,
+                    borderRadius: 1.5,
+                    px: 2,
+                  }}
+                >
+                  New Appointment
+                </Button>
+              </Box>
             </Box>
 
-            {membersLoading && (
-              <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography>Loading members...</Typography>
-              </Box>
-            )}
+            {/* Appointments Table */}
+            <AppointmentList
+              appointments={appointments}
+              loading={appointmentsLoading}
+              error={appointmentsError}
+              onView={handleViewAppointment}
+              onEdit={isDomainSuspended ? undefined : handleEditAppointment}
+              onCancel={isDomainSuspended ? undefined : handleCancelAppointment}
+            />
+          </Box>
+        )}
 
-            {membersError && (
-              <Alert severity="error" sx={{ mb: 2 }}>
-                Failed to load members. Please try again.
-                {membersError instanceof Error && (
-                  <Typography variant="caption" display="block" sx={{ mt: 1 }}>
-                    Error: {membersError.message}
-                  </Typography>
-                )}
-              </Alert>
-            )}
+        {/* Create Appointment Dialog */}
+        <CreateAppointmentDialog
+          open={createAppointmentDialogOpen}
+          onClose={handleAppointmentCreateDialogClose}
+          onSubmit={handleCreateAppointment}
+          editingAppointment={editingAppointment}
+        />
 
-            {filteredMembers.length === 0 && (
-              <Alert severity="info">
-                No members found. Click "Add Member" to invite users to this
-                domain.
-              </Alert>
-            )}
-
-            {filteredMembers.length > 0 && (
-              <TableContainer component={Paper} variant="outlined">
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell
-                        sx={{
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          userSelect: 'none',
-                          '&:hover': { bgcolor: 'action.hover' },
-                        }}
-                        onClick={() => handleSort('accountFullName')}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          Name
-                          {renderSortIcon('accountFullName')}
-                        </Box>
-                      </TableCell>
-                      <TableCell
-                        sx={{
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          userSelect: 'none',
-                          '&:hover': { bgcolor: 'action.hover' },
-                        }}
-                        onClick={() => handleSort('accountEmail')}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          Email
-                          {renderSortIcon('accountEmail')}
-                        </Box>
-                      </TableCell>
-                      <TableCell
-                        sx={{
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          userSelect: 'none',
-                          '&:hover': { bgcolor: 'action.hover' },
-                        }}
-                        onClick={() => handleSort('roles')}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          Role
-                          {renderSortIcon('roles')}
-                        </Box>
-                      </TableCell>
-                      <TableCell
-                        sx={{
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          userSelect: 'none',
-                          '&:hover': { bgcolor: 'action.hover' },
-                        }}
-                        onClick={() => handleSort('status')}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          Status
-                          {renderSortIcon('status')}
-                        </Box>
-                      </TableCell>
-                      <TableCell
-                        sx={{
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          userSelect: 'none',
-                          '&:hover': { bgcolor: 'action.hover' },
-                        }}
-                        onClick={() => handleSort('addedByName')}
-                      >
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                          Added By
-                          {renderSortIcon('addedByName')}
-                        </Box>
-                      </TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>
-                        Actions
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredMembers.map((membership) => (
-                      <TableRow key={membership.id} hover>
-                        <TableCell>
-                          <Box>
-                            <Typography variant="body2" fontWeight="500">
-                              {membership.accountFullName}
-                            </Typography>
-                            {membership.membershipUnit && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                {membership.membershipUnit}
-                              </Typography>
-                            )}
-                          </Box>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2">
-                            {membership.accountEmail}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Box>
-                            <Typography variant="body2">
-                              {formatRoles(membership.roles)}
-                            </Typography>
-                            {membership.membershipPosition && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                {membership.membershipPosition}
-                              </Typography>
-                            )}
-                          </Box>
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={membership.status}
-                            color={getStatusBadgeColor(membership.status)}
-                            size="small"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Box>
-                            <Typography variant="body2">
-                              {membership.addedByName || 'System'}
-                            </Typography>
-                            {membership.createdAt && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                {formatDate(membership.createdAt)}
-                              </Typography>
-                            )}
-                          </Box>
-                        </TableCell>
-                        <TableCell align="right">
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              gap: 0.5,
-                              justifyContent: 'flex-end',
-                            }}
-                          >
-                            {/* Domain admin cannot manage other domain admins */}
-                            {(() => {
-                              const canManage =
-                                !isDomainSuspended &&
-                                (isDomainChiefAdmin ||
-                                  !isMemberAdmin(membership))
-                              return (
-                                <>
-                                  <Tooltip
-                                    title={
-                                      isDomainSuspended
-                                        ? `${getDomainTypeName()} is suspended`
-                                        : !canManage
-                                        ? 'Cannot manage other admins'
-                                        : membership.status ===
-                                          MembershipStatus.ACTIVE
-                                        ? 'Suspend Member'
-                                        : 'Activate Member'
-                                    }
-                                  >
-                                    <span>
-                                      <IconButton
-                                        size="small"
-                                        onClick={() =>
-                                          handleToggleStatus(membership)
-                                        }
-                                        color={
-                                          membership.status ===
-                                          MembershipStatus.ACTIVE
-                                            ? 'success'
-                                            : 'warning'
-                                        }
-                                        disabled={!canManage}
-                                      >
-                                        {membership.status ===
-                                        MembershipStatus.ACTIVE ? (
-                                          <ToggleOn />
-                                        ) : (
-                                          <ToggleOff />
-                                        )}
-                                      </IconButton>
-                                    </span>
-                                  </Tooltip>
-                                  <Tooltip
-                                    title={
-                                      isDomainSuspended
-                                        ? `${getDomainTypeName()} is suspended`
-                                        : !canManage
-                                        ? 'Cannot edit other admins'
-                                        : 'Edit Member'
-                                    }
-                                  >
-                                    <span>
-                                      <IconButton
-                                        size="small"
-                                        onClick={() =>
-                                          handleEditMember(membership)
-                                        }
-                                        color="primary"
-                                        disabled={!canManage}
-                                      >
-                                        <Edit />
-                                      </IconButton>
-                                    </span>
-                                  </Tooltip>
-                                  <Tooltip
-                                    title={
-                                      isDomainSuspended
-                                        ? `${getDomainTypeName()} is suspended`
-                                        : 'View Details'
-                                    }
-                                  >
-                                    <span>
-                                      <IconButton
-                                        size="small"
-                                        onClick={() =>
-                                          handleViewMember(membership)
-                                        }
-                                        color="info"
-                                        disabled={isDomainSuspended}
-                                      >
-                                        <Visibility />
-                                      </IconButton>
-                                    </span>
-                                  </Tooltip>
-                                  {isDomainChiefAdmin && (
-                                    <Tooltip
-                                      title={
-                                        isDomainSuspended
-                                          ? `${getDomainTypeName()} is suspended`
-                                          : !canManage
-                                          ? 'Cannot remove other admins'
-                                          : 'Remove Member'
-                                      }
-                                    >
-                                      <span>
-                                        <IconButton
-                                          size="small"
-                                          onClick={() =>
-                                            handleRemoveMember(membership)
-                                          }
-                                          color="error"
-                                          disabled={!canManage}
-                                        >
-                                          <DeleteOutline />
-                                        </IconButton>
-                                      </span>
-                                    </Tooltip>
-                                  )}
-                                </>
-                              )
-                            })()}
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-
-            {membersData && membersData.data.totalPages > 1 && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  gap: 1,
-                  mt: 2,
-                }}
-              >
-                <Button
-                  disabled={isDomainSuspended || page === 0}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </Button>
-                <Typography sx={{ alignSelf: 'center' }}>
-                  Page {page + 1} of {membersData.data.totalPages}
-                </Typography>
-                <Button
-                  disabled={
-                    isDomainSuspended || page >= membersData.data.totalPages - 1
-                  }
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </Box>
-            )}
-          </CardContent>
-        </Card>
+        {/* Appointment Detail Dialog */}
+        <AppointmentDetailDialog
+          open={appointmentDetailDialogOpen}
+          onClose={() => setAppointmentDetailDialogOpen(false)}
+          appointmentId={selectedAppointmentId}
+          onEdit={isDomainSuspended ? undefined : handleEditAppointment}
+          onCancel={isDomainSuspended ? undefined : handleCancelAppointment}
+        />
 
         {/* Add Member Dialog */}
         <Dialog
@@ -1480,7 +1117,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                     <MenuItem key={option.value} value={option.value}>
                       {option.label}
                     </MenuItem>
-                  )
+                  ),
                 )}
               </Select>
               <FormHelperText>
@@ -1490,14 +1127,14 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                       domain?.type === 'ESTATE'
                         ? 'Supporting admins'
                         : domain?.type === 'EVENT_CENTER'
-                        ? 'Event co-owners'
-                        : 'Admins'
+                          ? 'Event co-owners'
+                          : 'Admins'
                     } can only add ${
                       domain?.type === 'ESTATE'
                         ? 'residents'
                         : domain?.type === 'EVENT_CENTER'
-                        ? 'event stakeholders'
-                        : 'staff'
+                          ? 'event stakeholders'
+                          : 'staff'
                     }`}
               </FormHelperText>
             </FormControl>
@@ -1578,7 +1215,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                     label={selectedMember?.status}
                     size="small"
                     color={getStatusBadgeColor(
-                      selectedMember?.status || MembershipStatus.ACTIVE
+                      selectedMember?.status || MembershipStatus.ACTIVE,
                     )}
                   />
                 </Box>
@@ -1768,10 +1405,10 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                 isDomainSuspended
                   ? `${getDomainTypeName()} is suspended`
                   : selectedMember &&
-                    !isDomainChiefAdmin &&
-                    isMemberAdmin(selectedMember)
-                  ? 'Cannot edit other admins'
-                  : ''
+                      !isDomainChiefAdmin &&
+                      isMemberAdmin(selectedMember)
+                    ? 'Cannot edit other admins'
+                    : ''
               }
             >
               <span>
@@ -1965,7 +1602,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   borderRadius: 1,
                 }}
               >
-                {domain?.name || activeDomain?.domainName}
+                {domain?.name || effectiveDomain?.domainName}
               </Box>
               .
             </Typography>
@@ -1997,7 +1634,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           fullWidth
         >
           <DialogTitle sx={{ color: 'error.main' }}>
-            Remove Member from {domain?.name || activeDomain?.domainName}
+            Remove Member from {domain?.name || effectiveDomain?.domainName}
           </DialogTitle>
           <DialogContent>
             <Alert severity="warning" sx={{ mb: 2, mt: 2 }}>
@@ -2008,7 +1645,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
             <Typography sx={{ mb: 2 }}>
               Are you sure you want to permanently remove{' '}
               <strong>{memberToRemove?.accountFullName}</strong> from{' '}
-              <strong>{domain?.name || activeDomain?.domainName}</strong>?
+              <strong>{domain?.name || effectiveDomain?.domainName}</strong>?
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
               The member will:
@@ -2016,7 +1653,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
             <Box component="ul" sx={{ mt: 1, pl: 2 }}>
               <Typography component="li" variant="body2" color="text.secondary">
                 Be immediately disconnected from{' '}
-                {domain?.name || activeDomain?.domainName}
+                {domain?.name || effectiveDomain?.domainName}
               </Typography>
               <Typography component="li" variant="body2" color="text.secondary">
                 Receive an email notification about the removal
@@ -2093,92 +1730,6 @@ export const DomainChiefAdminDashboard: React.FC = () => {
               disabled={profileLoading || !profileFormData.fullName}
             >
               {profileLoading ? 'Saving...' : 'Save Changes'}
-            </Button>
-          </DialogActions>
-        </Dialog>
-
-        {/* Switch Domain Dialog */}
-        <Dialog
-          open={switchDomainDialogOpen}
-          onClose={() =>
-            !switchDomainLoading && setSwitchDomainDialogOpen(false)
-          }
-          maxWidth="sm"
-          fullWidth
-        >
-          <DialogTitle>Switch Domain</DialogTitle>
-          <DialogContent>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Select a domain to switch to. Your current domain is{' '}
-              <strong>{activeDomain?.domainName}</strong>.
-            </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-              {availableDomains.map((domain) => (
-                <Card
-                  key={domain.domainId}
-                  sx={{
-                    cursor:
-                      domain.domainId === activeDomain?.domainId
-                        ? 'default'
-                        : 'pointer',
-                    bgcolor:
-                      domain.domainId === activeDomain?.domainId
-                        ? 'action.selected'
-                        : 'background.paper',
-                    '&:hover': {
-                      bgcolor:
-                        domain.domainId === activeDomain?.domainId
-                          ? 'action.selected'
-                          : 'action.hover',
-                    },
-                  }}
-                  onClick={() => {
-                    if (domain.domainId !== activeDomain?.domainId) {
-                      handleSwitchDomain(domain.domainId)
-                    }
-                  }}
-                >
-                  <CardContent sx={{ py: 2 }}>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <Box
-                        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-                      >
-                        <Business color="primary" />
-                        <Box>
-                          <Typography variant="body1" fontWeight={600}>
-                            {domain.domainName}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {formatRolesUtil(
-                              Array.isArray(domain.roles)
-                                ? domain.roles
-                                : domain.roles.split(',').map((r) => r.trim()),
-                              domain.domainType
-                            )}
-                          </Typography>
-                        </Box>
-                      </Box>
-                      {domain.domainId === activeDomain?.domainId && (
-                        <Chip label="Current" size="small" color="primary" />
-                      )}
-                    </Box>
-                  </CardContent>
-                </Card>
-              ))}
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button
-              onClick={() => setSwitchDomainDialogOpen(false)}
-              disabled={switchDomainLoading}
-            >
-              Cancel
             </Button>
           </DialogActions>
         </Dialog>
@@ -2284,7 +1835,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                   </Typography>
 
                   {/* Current Logo Display */}
-                  {domain?.logoUrl && !logoPreviewUrl && (
+                  {displayDomain?.logoUrl && !logoPreviewUrl && (
                     <Box sx={{ mb: 2 }}>
                       <Typography variant="caption" color="text.secondary">
                         Current Logo:
@@ -2306,7 +1857,7 @@ export const DomainChiefAdminDashboard: React.FC = () => {
                           src={`${
                             import.meta.env.VITE_API_BASE_URL ||
                             'http://localhost:8080/api/v1'
-                          }/uploads${domain.logoUrl}`}
+                          }/uploads${displayDomain.logoUrl}`}
                           alt="Current domain logo"
                           style={{
                             maxWidth: '200px',
@@ -2430,6 +1981,6 @@ export const DomainChiefAdminDashboard: React.FC = () => {
           </Alert>
         </Snackbar>
       </Box>
-    </Layout>
+    </ModernLayout>
   )
 }

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { authService } from '../services/authService'
-import type { DomainOption } from '../types'
+import type { DomainOption, DomainType } from '../types'
 
 interface User {
   accountId: number
@@ -23,9 +23,17 @@ interface AuthContextType {
   availableDomains: DomainOption[]
   login: (
     email: string,
-    password: string
-  ) => Promise<{ isSuperAdmin: boolean; noDomainAccess: boolean }>
-  selectDomain: (domainId: number, accountId?: number) => Promise<void>
+    password: string,
+  ) => Promise<{
+    isSuperAdmin: boolean
+    noDomainAccess: boolean
+    availableDomains: DomainOption[]
+  }>
+  selectDomain: (
+    domainId: number,
+    accountId?: number,
+    domainsToUse?: DomainOption[],
+  ) => Promise<void>
   logout: () => Promise<void>
   refreshAuth: () => Promise<void>
 }
@@ -36,7 +44,7 @@ export const useAuth = () => {
   const context = useContext(AuthContext)
   if (!context) {
     console.error(
-      'useAuth called outside of AuthProvider! Check App.tsx structure'
+      'useAuth called outside of AuthProvider! Check App.tsx structure',
     )
     console.trace('Stack trace:')
     throw new Error('useAuth must be used within AuthProvider')
@@ -78,16 +86,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const storedDomains = localStorage.getItem('availableDomains')
         const storedNoDomainAccess = localStorage.getItem('noDomainAccess')
 
+        console.log('AuthContext - Loading from localStorage:', {
+          hasToken: !!token,
+          hasUser: !!storedUser,
+          hasActiveDomain: !!storedDomain,
+          hasAvailableDomains: !!storedDomains,
+          storedDomainValue: storedDomain,
+        })
+
         if (token && storedUser) {
           setUser(JSON.parse(storedUser))
         }
 
         if (storedDomain) {
-          setActiveDomain(JSON.parse(storedDomain))
+          const parsedDomain = JSON.parse(storedDomain)
+          console.log('AuthContext - Setting activeDomain:', parsedDomain)
+          setActiveDomain(parsedDomain)
         }
 
         if (storedDomains) {
           const domains = JSON.parse(storedDomains)
+          console.log('AuthContext - Setting availableDomains:', domains)
           setAvailableDomains(domains)
           setIsSuperAdmin(checkSuperAdmin(domains))
         }
@@ -145,7 +164,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setAvailableDomains(data.availableDomains || [])
       localStorage.setItem(
         'availableDomains',
-        JSON.stringify(data.availableDomains || [])
+        JSON.stringify(data.availableDomains || []),
       )
 
       // Check if user is super admin (only if they have domains)
@@ -156,19 +175,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       console.log('📋 Available domains:', data.availableDomains)
       setIsSuperAdmin(superAdmin)
 
-      // If domain selection is not required and there's only one domain, auto-select it
-      if (
-        !hasNoDomainAccess &&
-        !data.requireDomainSelection &&
-        data.availableDomains.length === 1
-      ) {
-        await selectDomain(
-          data.availableDomains[0].domainId,
-          userData.accountId
-        )
-      }
+      // Don't auto-select domain - always let user select from dialog
+      // This avoids race conditions and ensures proper domain context
 
-      return { isSuperAdmin: superAdmin, noDomainAccess: hasNoDomainAccess }
+      return {
+        isSuperAdmin: superAdmin,
+        noDomainAccess: hasNoDomainAccess,
+        availableDomains: data.availableDomains || [],
+      }
     } catch (error) {
       console.error('Login failed:', error)
       throw error
@@ -177,7 +191,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
-  const selectDomain = async (domainId: number, accountId?: number) => {
+  const selectDomain = async (
+    domainId: number,
+    accountId?: number,
+    domainsToUse?: DomainOption[],
+  ) => {
     setIsLoading(true)
     try {
       // Use the provided accountId or fall back to user.accountId
@@ -187,11 +205,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         throw new Error('No account ID available')
       }
 
+      console.log('AuthContext - selectDomain called:', {
+        domainId,
+        accountId: effectiveAccountId,
+        domainsToUse,
+        availableDomains,
+      })
+
       const response = await authService.selectDomain({
         accountId: effectiveAccountId,
         domainId,
       })
       const data = response.data
+
+      console.log('AuthContext - selectDomain response:', data)
 
       // Update tokens (backend returns 'token', not 'accessToken')
       localStorage.setItem('accessToken', data.token)
@@ -200,17 +227,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // Store active domain
       localStorage.setItem('activeDomainId', data.domainId.toString())
 
-      const selectedDomain = availableDomains.find(
-        (d) => d.domainId === domainId
-      )
+      // Use provided domains or fall back to state (state may not be updated yet when called from login)
+      const domainsSource = domainsToUse || availableDomains
+      console.log('AuthContext - domainsSource:', domainsSource)
+
+      const selectedDomain = domainsSource.find((d) => d.domainId === domainId)
+      console.log('AuthContext - selectedDomain found:', selectedDomain)
+
       if (selectedDomain) {
         // Keep roles as string (already comes as comma-separated from backend)
         const domainWithDetails: DomainOption = {
           ...selectedDomain,
           roles: data.roles || '',
         }
+        console.log('AuthContext - Setting activeDomain:', domainWithDetails)
         setActiveDomain(domainWithDetails)
         localStorage.setItem('activeDomain', JSON.stringify(domainWithDetails))
+      } else {
+        console.error('AuthContext - Domain not found in available domains!')
+        // Fallback: create domain from response data
+        const fallbackDomain: DomainOption = {
+          domainId: data.domainId,
+          domainName: data.domainName || 'Unknown',
+          domainType: (data.domainType as DomainType) || 'ORGANIZATION',
+          roles: data.roles || '',
+        }
+        console.log('AuthContext - Using fallback domain:', fallbackDomain)
+        setActiveDomain(fallbackDomain)
+        localStorage.setItem('activeDomain', JSON.stringify(fallbackDomain))
       }
     } catch (error) {
       console.error('Domain selection failed:', error)
@@ -252,9 +296,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       const response = await authService.refreshToken({ refreshToken })
       const data = response.data
+      const newAccessToken = data.accessToken || data.token || ''
+      const newRefreshToken = data.refreshToken || ''
 
-      localStorage.setItem('accessToken', data.accessToken)
-      localStorage.setItem('refreshToken', data.refreshToken)
+      if (newAccessToken) {
+        localStorage.setItem('accessToken', newAccessToken)
+      }
+      if (newRefreshToken) {
+        localStorage.setItem('refreshToken', newRefreshToken)
+      }
     } catch (error) {
       console.error('Token refresh failed:', error)
       await logout()

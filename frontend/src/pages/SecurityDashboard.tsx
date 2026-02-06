@@ -2,12 +2,11 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Box,
-  Container,
   Typography,
   Paper,
-  Avatar,
   Chip,
   Button,
+  Card,
   Table,
   TableBody,
   TableCell,
@@ -24,23 +23,25 @@ import {
   Tooltip,
 } from '@mui/material'
 import {
-  Security,
-  Badge,
-  ArrowBack,
+  Business,
   SearchOutlined,
   VisibilityOutlined,
   CalendarToday,
   NavigateBefore,
   NavigateNext,
   QrCodeScanner,
+  NotificationsOutlined,
+  CheckCircleOutlined,
 } from '@mui/icons-material'
 import { format, parseISO, startOfDay, endOfDay } from 'date-fns'
-import { Layout } from '../components/Layout'
+import { ModernLayout } from '../components/ModernLayout'
 import { useAuth } from '../contexts/AuthContext'
+import { useDomain } from '../hooks/useDomains'
 import type { Appointment } from '../types'
 import { AppointmentStatus } from '../types'
 import { appointmentService } from '../services/appointmentService'
 import SecurityAppointmentDetailDialog from '../components/SecurityAppointmentDetailDialog'
+import { getRoleFullTitle } from '../utils/roleDisplayUtils'
 
 type SortField = 'visitorName' | 'hostName' | 'appointmentStart' | 'status'
 type SortOrder = 'asc' | 'desc'
@@ -48,6 +49,9 @@ type SortOrder = 'asc' | 'desc'
 export default function SecurityDashboard() {
   const navigate = useNavigate()
   const { activeDomain } = useAuth()
+  const { data: domainData } = useDomain(activeDomain?.domainId || 0)
+  const domain = domainData?.data
+
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -140,22 +144,39 @@ export default function SecurityDashboard() {
     setPage(0)
   }
 
-  const getStatusColor = (
-    status: AppointmentStatus
-  ): 'default' | 'primary' | 'success' | 'warning' | 'error' => {
-    switch (status) {
-      case AppointmentStatus.ACTIVE:
-        return 'primary'
-      case AppointmentStatus.CURRENT:
-        return 'success'
-      case AppointmentStatus.USED:
-        return 'default'
-      case AppointmentStatus.EXPIRED:
-        return 'warning'
-      case AppointmentStatus.CANCELED:
-        return 'error'
-      default:
-        return 'default'
+  const getStatusDisplay = (status: AppointmentStatus) => {
+    if (status === AppointmentStatus.CURRENT) {
+      return {
+        label: 'CHECKED IN',
+        color: 'success' as const,
+        icon: <CheckCircleOutlined sx={{ fontSize: '0.875rem', mr: 0.5 }} />,
+        customSx: {
+          bgcolor: 'rgba(34, 197, 94, 0.12)',
+          color: '#16a34a',
+          fontWeight: 600,
+          '& .MuiChip-icon': {
+            color: '#16a34a',
+          },
+        },
+      }
+    }
+
+    const colorMap: Record<
+      AppointmentStatus,
+      'default' | 'primary' | 'success' | 'warning' | 'error'
+    > = {
+      [AppointmentStatus.ACTIVE]: 'primary',
+      [AppointmentStatus.CURRENT]: 'success',
+      [AppointmentStatus.USED]: 'default',
+      [AppointmentStatus.EXPIRED]: 'warning',
+      [AppointmentStatus.CANCELED]: 'error',
+    }
+
+    return {
+      label: status,
+      color: colorMap[status] || 'default',
+      icon: null,
+      customSx: {},
     }
   }
 
@@ -208,328 +229,438 @@ export default function SecurityDashboard() {
     page * rowsPerPage + rowsPerPage
   )
 
+  if (!activeDomain) {
+    return (
+      <ModernLayout>
+        <Alert severity="warning">
+          No active domain. Please select a domain first.
+        </Alert>
+      </ModernLayout>
+    )
+  }
+
   return (
-    <Layout>
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        {/* Welcome Header */}
-        <Paper
-          elevation={0}
+    <ModernLayout>
+      <Box sx={{ p: 3 }}>
+        {/* Header with Check In Button - Always show */}
+        <Box
           sx={{
-            p: 4,
-            mb: 3,
-            background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-            color: 'white',
-            borderRadius: 2,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            mb: 4,
           }}
         >
+          {/* Left Side - Logo, Domain Info */}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-            <Avatar
+            {/* Logo - Circular */}
+            <Box
               sx={{
-                width: 80,
-                height: 80,
-                bgcolor: 'rgba(255,255,255,0.2)',
-                fontSize: '2rem',
+                width: 120,
+                height: 120,
+                borderRadius: '50%',
+                overflow: 'hidden',
+                border: '3px solid',
+                borderColor: 'divider',
+                bgcolor: domain?.logoUrl ? 'transparent' : 'primary.main',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              <Security fontSize="large" />
-            </Avatar>
-            <Box sx={{ flex: 1 }}>
-              <Typography variant="h3" sx={{ fontWeight: 600, mb: 1 }}>
-                Security Control
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                <Typography variant="body1" sx={{ opacity: 0.9 }}>
-                  Visitor appointments and access management
+              {domain?.logoUrl ? (
+                <img
+                  src={
+                    domain.logoUrl.startsWith('http')
+                      ? domain.logoUrl
+                      : `http://localhost:8080/api/v1/uploads${domain.logoUrl}`
+                  }
+                  alt={domain.name}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                  }}
+                />
+              ) : (
+                <Typography
+                  sx={{
+                    fontSize: '3rem',
+                    fontWeight: 700,
+                    color: '#fff',
+                  }}
+                >
+                  {(domain?.name || activeDomain?.domainName || 'D')
+                    .charAt(0)
+                    .toUpperCase()}
                 </Typography>
-                {activeDomain && (
-                  <Chip
-                    icon={<Badge />}
-                    label="SECURITY"
+              )}
+            </Box>
+
+            {/* Domain Name & Type/Status */}
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <Typography
+                variant="h3"
+                component="h1"
+                sx={{ fontWeight: 700, lineHeight: 1.2 }}
+              >
+                {domain?.name || activeDomain?.domainName || 'Domain'}
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip
+                  icon={<Business sx={{ fontSize: '1rem !important' }} />}
+                  label={
+                    domain?.type
+                      ? domain.type
+                          .split('_')
+                          .map(
+                            (word: string) =>
+                              word.charAt(0) + word.slice(1).toLowerCase()
+                          )
+                          .join(' ')
+                      : activeDomain?.domainType || 'Organization'
+                  }
+                  size="medium"
+                  variant="outlined"
+                  sx={{ height: 28, width: 'fit-content' }}
+                />
+                <Tooltip title="Notifications">
+                  <IconButton
+                    size="small"
                     sx={{
-                      bgcolor: 'rgba(255,255,255,0.2)',
-                      color: 'white',
-                      fontWeight: 600,
+                      color: 'text.secondary',
+                      '&:hover': {
+                        color: 'primary.main',
+                        bgcolor: 'rgba(102, 126, 234, 0.08)',
+                      },
                     }}
-                  />
-                )}
+                  >
+                    <NotificationsOutlined />
+                  </IconButton>
+                </Tooltip>
               </Box>
             </Box>
-            <Box sx={{ display: 'flex', gap: 2 }}>
-              <Button
-                variant="contained"
-                size="large"
-                startIcon={<QrCodeScanner />}
-                onClick={() => navigate('/check-in')}
-                sx={{
-                  bgcolor: 'rgba(16, 185, 129, 1)',
-                  '&:hover': {
-                    bgcolor: 'rgba(16, 185, 129, 0.9)',
-                  },
-                  fontWeight: 600,
-                  px: 3,
-                }}
-              >
-                Check In Visitor
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<ArrowBack />}
-                onClick={() => navigate('/')}
-                sx={{
-                  borderColor: 'white',
-                  color: 'white',
-                  '&:hover': {
-                    borderColor: 'white',
-                    bgcolor: 'rgba(255,255,255,0.1)',
-                  },
-                }}
-              >
-                Back to Dashboard
-              </Button>
-            </Box>
           </Box>
-        </Paper>
 
-        {/* Date Navigation */}
-        <Paper sx={{ p: 2, mb: 3 }}>
+          {/* Right Side - User Role & Check In Button */}
+          <Box
+            sx={{
+              textAlign: 'right',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              alignItems: 'flex-end',
+            }}
+          >
+            <Typography
+              variant="h4"
+              sx={{
+                fontWeight: 700,
+                color: 'primary.main',
+                letterSpacing: '0.02em',
+              }}
+            >
+              {getRoleFullTitle(activeDomain?.roles || '', domain?.type)}
+            </Typography>
+            <Button
+              variant="contained"
+              size="large"
+              startIcon={<QrCodeScanner />}
+              onClick={() => navigate('/check-in')}
+              sx={{
+                bgcolor: 'rgba(16, 185, 129, 1)',
+                '&:hover': {
+                  bgcolor: 'rgba(16, 185, 129, 0.9)',
+                },
+                fontWeight: 600,
+                px: 3,
+                py: 1.5,
+                borderRadius: 2,
+                textTransform: 'none',
+                fontSize: '1rem',
+              }}
+            >
+              Check In Visitor
+            </Button>
+          </Box>
+        </Box>
+
+        {/* Visitor Schedule Section */}
+        <Box sx={{ mt: 0 }}>
+          {/* Header with title */}
           <Box
             sx={{
               display: 'flex',
-              alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 2,
+              alignItems: 'center',
+              mb: 2,
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <IconButton onClick={handlePreviousDay} size="small">
-                <NavigateBefore />
-              </IconButton>
-              <TextField
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
-                  setSelectedDate(e.target.value)
-                  setPage(0)
-                }}
-                size="small"
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <CalendarToday fontSize="small" />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{ width: 200 }}
-              />
-              <IconButton onClick={handleNextDay} size="small">
-                <NavigateNext />
-              </IconButton>
-              <Button variant="outlined" size="small" onClick={handleToday}>
-                Today
-              </Button>
-            </Box>
+            <Typography
+              variant="h5"
+              component="h2"
+              sx={{ fontWeight: 600, color: 'text.primary' }}
+            >
+              Visitor Schedule
+            </Typography>
             <Typography variant="body2" color="text.secondary">
-              Showing {sortedAppointments.length} appointment
+              {sortedAppointments.length} appointment
               {sortedAppointments.length !== 1 ? 's' : ''} for{' '}
               {format(parseISO(selectedDate), 'MMMM dd, yyyy')}
             </Typography>
           </Box>
-        </Paper>
 
-        {/* Search */}
-        <Box sx={{ mb: 3 }}>
-          <TextField
-            fullWidth
-            placeholder="Search by visitor name, host, email, or purpose..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value.toLowerCase())
-              setPage(0)
-            }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchOutlined />
-                </InputAdornment>
-              ),
-            }}
-          />
-        </Box>
+          {/* Date Navigation & Search */}
+          <Paper sx={{ p: 2, mb: 2 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 2,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <IconButton onClick={handlePreviousDay} size="small">
+                  <NavigateBefore />
+                </IconButton>
+                <TextField
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    setSelectedDate(e.target.value)
+                    setPage(0)
+                  }}
+                  size="small"
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <CalendarToday fontSize="small" />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{ width: 200 }}
+                />
+                <IconButton onClick={handleNextDay} size="small">
+                  <NavigateNext />
+                </IconButton>
+                <Button variant="outlined" size="small" onClick={handleToday}>
+                  Today
+                </Button>
+              </Box>
+              <TextField
+                placeholder="Search by visitor, host, email, or purpose..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value.toLowerCase())
+                  setPage(0)
+                }}
+                size="small"
+                sx={{ minWidth: 300 }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchOutlined />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Box>
+          </Paper>
 
-        {/* Error Alert */}
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-            {error}
-          </Alert>
-        )}
+          {/* Error Alert */}
+          {error && (
+            <Alert
+              severity="error"
+              sx={{ mb: 2 }}
+              onClose={() => setError(null)}
+            >
+              {error}
+            </Alert>
+          )}
 
-        {/* Appointments Table */}
-        <Paper>
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>
-                    <TableSortLabel
-                      active={sortField === 'visitorName'}
-                      direction={
-                        sortField === 'visitorName' ? sortOrder : 'asc'
-                      }
-                      onClick={() => handleSort('visitorName')}
-                    >
-                      Visitor Name
-                    </TableSortLabel>
-                  </TableCell>
-                  <TableCell>
-                    <TableSortLabel
-                      active={sortField === 'hostName'}
-                      direction={sortField === 'hostName' ? sortOrder : 'asc'}
-                      onClick={() => handleSort('hostName')}
-                    >
-                      Invited By
-                    </TableSortLabel>
-                  </TableCell>
-                  <TableCell>
-                    <TableSortLabel
-                      active={sortField === 'appointmentStart'}
-                      direction={
-                        sortField === 'appointmentStart' ? sortOrder : 'asc'
-                      }
-                      onClick={() => handleSort('appointmentStart')}
-                    >
-                      Time
-                    </TableSortLabel>
-                  </TableCell>
-                  <TableCell>
-                    <TableSortLabel
-                      active={sortField === 'status'}
-                      direction={sortField === 'status' ? sortOrder : 'asc'}
-                      onClick={() => handleSort('status')}
-                    >
-                      Status
-                    </TableSortLabel>
-                  </TableCell>
-                  <TableCell align="right">Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {loading ? (
+          {/* Appointments Table */}
+          <Card>
+            <TableContainer>
+              <Table>
+                <TableHead>
                   <TableRow>
-                    <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                      <CircularProgress size={40} />
+                    <TableCell>
+                      <TableSortLabel
+                        active={sortField === 'status'}
+                        direction={sortField === 'status' ? sortOrder : 'asc'}
+                        onClick={() => handleSort('status')}
+                      >
+                        ACCESS STATUS
+                      </TableSortLabel>
                     </TableCell>
-                  </TableRow>
-                ) : paginatedAppointments.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                      <Typography color="text.secondary">
-                        {searchQuery
-                          ? 'No appointments found matching your search'
-                          : 'No appointments scheduled for this date'}
-                      </Typography>
+                    <TableCell>
+                      <TableSortLabel
+                        active={sortField === 'visitorName'}
+                        direction={
+                          sortField === 'visitorName' ? sortOrder : 'asc'
+                        }
+                        onClick={() => handleSort('visitorName')}
+                      >
+                        Visitor Name
+                      </TableSortLabel>
                     </TableCell>
+                    <TableCell>
+                      <TableSortLabel
+                        active={sortField === 'hostName'}
+                        direction={sortField === 'hostName' ? sortOrder : 'asc'}
+                        onClick={() => handleSort('hostName')}
+                      >
+                        Invited By
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell>
+                      <TableSortLabel
+                        active={sortField === 'appointmentStart'}
+                        direction={
+                          sortField === 'appointmentStart' ? sortOrder : 'asc'
+                        }
+                        onClick={() => handleSort('appointmentStart')}
+                      >
+                        Time
+                      </TableSortLabel>
+                    </TableCell>
+                    <TableCell align="right">Actions</TableCell>
                   </TableRow>
-                ) : (
-                  paginatedAppointments.map((appointment) => (
-                    <TableRow
-                      key={appointment.id}
-                      hover
-                      sx={{ cursor: 'pointer' }}
-                      onClick={() => handleViewDetails(appointment)}
-                    >
-                      <TableCell>
-                        <Box>
-                          <Typography variant="body2" fontWeight="medium">
-                            {appointment.visitorName}
-                          </Typography>
-                          {appointment.visitorEmail && (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              {appointment.visitorEmail}
-                            </Typography>
-                          )}
-                          {appointment.visitorPhone && (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              display="block"
-                            >
-                              {appointment.visitorPhone}
-                            </Typography>
-                          )}
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Box>
-                          <Typography variant="body2" fontWeight="medium">
-                            {appointment.hostName}
-                          </Typography>
-                          {appointment.hostPosition && (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                            >
-                              {appointment.hostPosition}
-                            </Typography>
-                          )}
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2">
-                          {format(
-                            parseISO(appointment.appointmentStart),
-                            'HH:mm'
-                          )}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          to{' '}
-                          {format(
-                            parseISO(appointment.appointmentEnd),
-                            'HH:mm'
-                          )}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={appointment.status}
-                          color={getStatusColor(appointment.status)}
-                          size="small"
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Tooltip title="View Details">
-                          <IconButton
-                            size="small"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleViewDetails(appointment)
-                            }}
-                          >
-                            <VisibilityOutlined fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                </TableHead>
+                <TableBody>
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                        <CircularProgress size={40} />
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                  ) : paginatedAppointments.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                        <Typography color="text.secondary">
+                          {searchQuery
+                            ? 'No appointments found matching your search'
+                            : 'No appointments scheduled for this date'}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paginatedAppointments.map((appointment) => {
+                      const statusDisplay = getStatusDisplay(appointment.status)
+                      return (
+                        <TableRow
+                          key={appointment.id}
+                          hover
+                          sx={{ cursor: 'pointer' }}
+                          onClick={() => handleViewDetails(appointment)}
+                        >
+                          <TableCell>
+                            <Chip
+                              icon={statusDisplay.icon || undefined}
+                              label={statusDisplay.label}
+                              color={statusDisplay.color}
+                              size="small"
+                              sx={statusDisplay.customSx}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Box>
+                              <Typography variant="body2" fontWeight="medium">
+                                {appointment.visitorName}
+                              </Typography>
+                              {appointment.visitorEmail && (
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                >
+                                  {appointment.visitorEmail}
+                                </Typography>
+                              )}
+                              {appointment.visitorPhone && (
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                  display="block"
+                                >
+                                  {appointment.visitorPhone}
+                                </Typography>
+                              )}
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <Box>
+                              <Typography variant="body2" fontWeight="medium">
+                                {appointment.hostName}
+                              </Typography>
+                              {appointment.hostPosition && (
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                >
+                                  {appointment.hostPosition}
+                                </Typography>
+                              )}
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            <Typography variant="body2">
+                              {format(
+                                parseISO(appointment.appointmentStart),
+                                'MMM dd, yyyy'
+                              )}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {format(
+                                parseISO(appointment.appointmentStart),
+                                'h:mma'
+                              )}{' '}
+                              -{' '}
+                              {format(
+                                parseISO(appointment.appointmentEnd),
+                                'h:mma'
+                              )}
+                            </Typography>
+                          </TableCell>
+                          <TableCell align="right">
+                            <Tooltip title="View Details">
+                              <IconButton
+                                size="small"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleViewDetails(appointment)
+                                }}
+                              >
+                                <VisibilityOutlined fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
 
-          {!loading && sortedAppointments.length > 0 && (
-            <TablePagination
-              rowsPerPageOptions={[10, 25, 50, 100]}
-              component="div"
-              count={sortedAppointments.length}
-              rowsPerPage={rowsPerPage}
-              page={page}
-              onPageChange={handleChangePage}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-            />
-          )}
-        </Paper>
+            {!loading && sortedAppointments.length > 0 && (
+              <TablePagination
+                rowsPerPageOptions={[10, 25, 50, 100]}
+                component="div"
+                count={sortedAppointments.length}
+                rowsPerPage={rowsPerPage}
+                page={page}
+                onPageChange={handleChangePage}
+                onRowsPerPageChange={handleChangeRowsPerPage}
+              />
+            )}
+          </Card>
+        </Box>
 
         {/* Detail Dialog */}
         <SecurityAppointmentDetailDialog
@@ -537,10 +668,11 @@ export default function SecurityDashboard() {
           onClose={() => {
             setDetailDialogOpen(false)
             setSelectedAppointmentId(null)
+            loadAppointments() // Refresh after closing detail dialog
           }}
           appointmentId={selectedAppointmentId}
         />
-      </Container>
-    </Layout>
+      </Box>
+    </ModernLayout>
   )
 }

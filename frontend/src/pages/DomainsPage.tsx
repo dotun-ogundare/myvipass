@@ -57,7 +57,7 @@ import {
   EventNote,
 } from '@mui/icons-material'
 import { useDomains } from '../hooks/useDomains'
-import { Layout } from '../components/Layout'
+import { ModernLayout } from '../components/ModernLayout'
 import { DomainStatus, type Domain } from '../types'
 import { PageLoader } from '../components/Loaders'
 import OnboardDomainDialog from '../components/OnboardDomainDialog'
@@ -292,14 +292,14 @@ export function DomainsPage() {
 
   if (isLoading) {
     return (
-      <Layout>
+      <ModernLayout>
         <PageLoader />
-      </Layout>
+      </ModernLayout>
     )
   }
 
   return (
-    <Layout>
+    <ModernLayout>
       <Box
         sx={{ bgcolor: 'background.default', minHeight: 'calc(100vh - 64px)' }}
       >
@@ -1028,8 +1028,8 @@ export function DomainsPage() {
             {statusLoading
               ? 'Processing...'
               : statusDomain?.status === DomainStatus.ACTIVE
-              ? 'Suspend'
-              : 'Activate'}
+                ? 'Suspend'
+                : 'Activate'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1398,6 +1398,6 @@ export function DomainsPage() {
           {successMessage}
         </Alert>
       </Snackbar>
-    </Layout>
+    </ModernLayout>
   )
 }

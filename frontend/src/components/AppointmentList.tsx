@@ -29,6 +29,7 @@ import {
   CancelOutlined,
   SearchOutlined,
   FilterListOutlined,
+  CheckCircleOutlined,
 } from '@mui/icons-material'
 import { format } from 'date-fns'
 import type { Appointment } from '../types'
@@ -41,15 +42,9 @@ interface AppointmentListProps {
   onView: (appointment: Appointment) => void
   onEdit?: (appointment: Appointment) => void
   onCancel?: (appointmentId: string) => void
-  showHostColumn?: boolean
 }
 
-type SortField =
-  | 'visitorName'
-  | 'hostName'
-  | 'appointmentStart'
-  | 'purpose'
-  | 'status'
+type SortField = 'visitorName' | 'appointmentStart' | 'purpose' | 'status'
 type SortOrder = 'asc' | 'desc'
 
 export default function AppointmentList({
@@ -59,7 +54,6 @@ export default function AppointmentList({
   onView,
   onEdit,
   onCancel,
-  showHostColumn = false,
 }: AppointmentListProps) {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
@@ -120,12 +114,30 @@ export default function AppointmentList({
     }
   }
 
-  const formatDateTime = (dateString: string) => {
-    return format(new Date(dateString), 'MMM dd, yyyy HH:mm')
+  const formatDate = (dateString: string) => {
+    return format(new Date(dateString), 'MMM dd, yyyy')
   }
 
-  const formatTime = (dateString: string) => {
-    return format(new Date(dateString), 'HH:mm')
+  const formatTimeRange = (startDateString: string, endDateString: string) => {
+    const startTime = format(new Date(startDateString), 'h:mma')
+    const endTime = format(new Date(endDateString), 'h:mma')
+    return `${startTime} - ${endTime}`
+  }
+
+  // Get status display info
+  const getStatusDisplay = (status: AppointmentStatus) => {
+    if (status === AppointmentStatus.CURRENT) {
+      return {
+        label: 'CHECKED IN',
+        color: 'success' as const,
+        icon: <CheckCircleOutlined sx={{ fontSize: '0.875rem', mr: 0.5 }} />,
+      }
+    }
+    return {
+      label: status,
+      color: getStatusColor(status),
+      icon: null,
+    }
   }
 
   // Filter appointments
@@ -145,8 +157,7 @@ export default function AppointmentList({
         (appointment.purpose &&
           appointment.purpose.toLowerCase().includes(query)) ||
         (appointment.visitorPhone &&
-          appointment.visitorPhone.toLowerCase().includes(query)) ||
-        (showHostColumn && appointment.hostName.toLowerCase().includes(query))
+          appointment.visitorPhone.toLowerCase().includes(query))
       )
     }
 
@@ -162,10 +173,6 @@ export default function AppointmentList({
       case 'visitorName':
         aValue = a.visitorName.toLowerCase()
         bValue = b.visitorName.toLowerCase()
-        break
-      case 'hostName':
-        aValue = (a.hostName || '').toLowerCase()
-        bValue = (b.hostName || '').toLowerCase()
         break
       case 'appointmentStart':
         aValue = new Date(a.appointmentStart)
@@ -241,7 +248,7 @@ export default function AppointmentList({
           >
             <MenuItem value="ALL">All Statuses</MenuItem>
             <MenuItem value={AppointmentStatus.ACTIVE}>Active</MenuItem>
-            <MenuItem value={AppointmentStatus.CURRENT}>Current</MenuItem>
+            <MenuItem value={AppointmentStatus.CURRENT}>Checked In</MenuItem>
             <MenuItem value={AppointmentStatus.USED}>Used</MenuItem>
             <MenuItem value={AppointmentStatus.EXPIRED}>Expired</MenuItem>
             <MenuItem value={AppointmentStatus.CANCELED}>Cancelled</MenuItem>
@@ -256,6 +263,15 @@ export default function AppointmentList({
             <TableRow>
               <TableCell>
                 <TableSortLabel
+                  active={sortField === 'status'}
+                  direction={sortField === 'status' ? sortOrder : 'asc'}
+                  onClick={() => handleSort('status')}
+                >
+                  Access Status
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>
+                <TableSortLabel
                   active={sortField === 'visitorName'}
                   direction={sortField === 'visitorName' ? sortOrder : 'asc'}
                   onClick={() => handleSort('visitorName')}
@@ -263,17 +279,6 @@ export default function AppointmentList({
                   Visitor
                 </TableSortLabel>
               </TableCell>
-              {showHostColumn && (
-                <TableCell>
-                  <TableSortLabel
-                    active={sortField === 'hostName'}
-                    direction={sortField === 'hostName' ? sortOrder : 'asc'}
-                    onClick={() => handleSort('hostName')}
-                  >
-                    Host
-                  </TableSortLabel>
-                </TableCell>
-              )}
               <TableCell>
                 <TableSortLabel
                   active={sortField === 'appointmentStart'}
@@ -294,36 +299,19 @@ export default function AppointmentList({
                   Purpose
                 </TableSortLabel>
               </TableCell>
-              <TableCell>
-                <TableSortLabel
-                  active={sortField === 'status'}
-                  direction={sortField === 'status' ? sortOrder : 'asc'}
-                  onClick={() => handleSort('status')}
-                >
-                  Status
-                </TableSortLabel>
-              </TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell
-                  colSpan={showHostColumn ? 6 : 5}
-                  align="center"
-                  sx={{ py: 4 }}
-                >
+                <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
                   <CircularProgress size={40} />
                 </TableCell>
               </TableRow>
             ) : paginatedAppointments.length === 0 ? (
               <TableRow>
-                <TableCell
-                  colSpan={showHostColumn ? 6 : 5}
-                  align="center"
-                  sx={{ py: 4 }}
-                >
+                <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
                   <Typography color="text.secondary">
                     {searchQuery || statusFilter !== 'ALL'
                       ? 'No appointments found matching your filters'
@@ -332,120 +320,135 @@ export default function AppointmentList({
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedAppointments.map((appointment) => (
-                <TableRow
-                  key={appointment.id}
-                  hover
-                  sx={{ cursor: 'pointer' }}
-                  onClick={() => onView(appointment)}
-                >
-                  <TableCell>
-                    <Box>
-                      <Typography variant="body2" fontWeight="medium">
-                        {appointment.visitorName}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {appointment.visitorEmail}
-                      </Typography>
-                      {appointment.visitorPhone && (
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          display="block"
-                        >
-                          {appointment.visitorPhone}
-                        </Typography>
-                      )}
-                    </Box>
-                  </TableCell>
+              paginatedAppointments.map((appointment) => {
+                const statusDisplay = getStatusDisplay(appointment.status)
+                return (
+                  <TableRow
+                    key={appointment.id}
+                    hover
+                    sx={{ cursor: 'pointer' }}
+                    onClick={() => onView(appointment)}
+                  >
+                    {/* Access Status - First Column */}
+                    <TableCell>
+                      <Box>
+                        <Chip
+                          icon={statusDisplay.icon || undefined}
+                          label={statusDisplay.label}
+                          color={statusDisplay.color}
+                          size="small"
+                          sx={
+                            appointment.status === AppointmentStatus.CURRENT
+                              ? {
+                                  bgcolor: 'rgba(34, 197, 94, 0.12)',
+                                  color: '#16a34a',
+                                  fontWeight: 600,
+                                  '& .MuiChip-icon': {
+                                    color: '#16a34a',
+                                  },
+                                }
+                              : {}
+                          }
+                        />
+                      </Box>
+                    </TableCell>
 
-                  {showHostColumn && (
+                    {/* Visitor - Second Column */}
+                    <TableCell>
+                      <Box>
+                        <Typography variant="body2" fontWeight="medium">
+                          {appointment.visitorName}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {appointment.visitorEmail}
+                        </Typography>
+                        {appointment.visitorPhone && (
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            display="block"
+                          >
+                            {appointment.visitorPhone}
+                          </Typography>
+                        )}
+                      </Box>
+                    </TableCell>
+
+                    {/* Date & Time */}
                     <TableCell>
                       <Typography variant="body2">
-                        {appointment.hostName}
+                        {formatDate(appointment.appointmentStart)}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {appointment.hostEmail}
+                        {formatTimeRange(
+                          appointment.appointmentStart,
+                          appointment.appointmentEnd
+                        )}
                       </Typography>
                     </TableCell>
-                  )}
 
-                  <TableCell>
-                    <Typography variant="body2">
-                      {formatDateTime(appointment.appointmentStart)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      to {formatTime(appointment.appointmentEnd)}
-                    </Typography>
-                  </TableCell>
+                    {/* Purpose */}
+                    <TableCell>
+                      <Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>
+                        {appointment.purpose}
+                      </Typography>
+                    </TableCell>
 
-                  <TableCell>
-                    <Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>
-                      {appointment.purpose}
-                    </Typography>
-                  </TableCell>
+                    {/* Actions */}
+                    <TableCell align="right">
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          justifyContent: 'flex-end',
+                          gap: 0.5,
+                        }}
+                      >
+                        <Tooltip title="View Details">
+                          <IconButton
+                            size="small"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onView(appointment)
+                            }}
+                          >
+                            <VisibilityOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
 
-                  <TableCell>
-                    <Chip
-                      label={appointment.status}
-                      color={getStatusColor(appointment.status)}
-                      size="small"
-                    />
-                  </TableCell>
+                        {appointment.status === AppointmentStatus.ACTIVE &&
+                          onEdit && (
+                            <Tooltip title="Edit">
+                              <IconButton
+                                size="small"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onEdit(appointment)
+                                }}
+                              >
+                                <EditOutlined fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
 
-                  <TableCell align="right">
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: 0.5,
-                      }}
-                    >
-                      <Tooltip title="View Details">
-                        <IconButton
-                          size="small"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onView(appointment)
-                          }}
-                        >
-                          <VisibilityOutlined fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-
-                      {appointment.status === AppointmentStatus.ACTIVE &&
-                        onEdit && (
-                          <Tooltip title="Edit">
-                            <IconButton
-                              size="small"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                onEdit(appointment)
-                              }}
-                            >
-                              <EditOutlined fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-
-                      {appointment.status === AppointmentStatus.ACTIVE &&
-                        onCancel && (
-                          <Tooltip title="Cancel">
-                            <IconButton
-                              size="small"
-                              color="error"
-                              onClick={(e) =>
-                                handleCancelAppointment(appointment.id, e)
-                              }
-                            >
-                              <CancelOutlined fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        )}
-                    </Box>
-                  </TableCell>
-                </TableRow>
-              ))
+                        {appointment.status === AppointmentStatus.ACTIVE &&
+                          onCancel && (
+                            <Tooltip title="Cancel">
+                              <IconButton
+                                size="small"
+                                color="error"
+                                onClick={(e) =>
+                                  handleCancelAppointment(appointment.id, e)
+                                }
+                              >
+                                <CancelOutlined fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             )}
           </TableBody>
         </Table>

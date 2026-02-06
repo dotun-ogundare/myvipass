@@ -1,30 +1,54 @@
-import React from 'react'
-import { Layout } from '../components/Layout'
+import React, { useState, useEffect } from 'react'
+import { ModernLayout } from '../components/ModernLayout'
 import { useAuth } from '../contexts/AuthContext'
 import { DomainsPage } from './DomainsPage'
 import { DomainChiefAdminDashboard } from './DomainChiefAdminDashboard'
-import { DomainUserDashboard } from './DomainUserDashboard'
 import SecurityDashboard from './SecurityDashboard'
 import { getRoleDisplayName } from '../utils/roleDisplayUtils'
+import type { DomainOption } from '../types'
 
 export const HomePage: React.FC = () => {
   const { user, activeDomain, isLoading, isSuperAdmin } = useAuth()
+  const [localDomain, setLocalDomain] = useState<DomainOption | null>(null)
+
+  // Check localStorage for domain if context doesn't have it yet
+  useEffect(() => {
+    if (!activeDomain && !isLoading) {
+      const storedDomain = localStorage.getItem('activeDomain')
+      if (storedDomain) {
+        try {
+          const parsed = JSON.parse(storedDomain)
+          console.log('HomePage - Loading domain from localStorage:', parsed)
+          setLocalDomain(parsed)
+        } catch (e) {
+          console.error('Failed to parse stored domain:', e)
+        }
+      }
+    } else if (activeDomain) {
+      setLocalDomain(null) // Clear local state when context has domain
+    }
+  }, [activeDomain, isLoading])
+
+  // Use activeDomain from context, or fall back to localStorage
+  const effectiveDomain = activeDomain || localDomain
 
   console.log('HomePage render:', {
     user,
     activeDomain,
+    localDomain,
+    effectiveDomain,
     isLoading,
     isSuperAdmin,
   })
 
   if (isLoading) {
     return (
-      <Layout>
+      <ModernLayout>
         <div style={{ textAlign: 'center', padding: '4rem' }}>
           <div className="spinner" style={{ margin: '0 auto' }}></div>
           <p>Loading...</p>
         </div>
-      </Layout>
+      </ModernLayout>
     )
   }
 
@@ -33,31 +57,53 @@ export const HomePage: React.FC = () => {
     return <DomainsPage />
   }
 
-  // Domain chief admin and domain admin see their domain dashboard
-  const roles = activeDomain?.roles || ''
-  const isDomainChiefAdmin = roles.includes('DOMAIN_CHIEF_ADMIN')
-  const isDomainAdmin = roles.includes('DOMAIN_ADMIN')
-  const isDomainUser = roles.includes('DOMAIN_USER')
-  const isSecurityControl =
-    roles.includes('DOMAIN_SECURITY_CONTROL') ||
-    roles.includes('SECURITY_CONTROL')
+  // Check if user is security personnel
+  if (effectiveDomain) {
+    const rolesStr = Array.isArray(effectiveDomain.roles)
+      ? effectiveDomain.roles.join(',').toUpperCase()
+      : String(effectiveDomain.roles || '').toUpperCase()
 
-  // Security personnel see security dashboard
-  if (isSecurityControl && activeDomain) {
-    return <SecurityDashboard />
-  }
+    console.log('HomePage - checking roles:', rolesStr)
 
-  if ((isDomainChiefAdmin || isDomainAdmin) && activeDomain) {
+    // Check for security role (both with and without DOMAIN_ prefix)
+    const hasSecurityRole =
+      rolesStr.includes('SECURITY_CONTROL') ||
+      rolesStr.includes('DOMAIN_SECURITY_CONTROL')
+
+    // Check for other domain roles
+    const hasChiefAdmin =
+      rolesStr.includes('CHIEF_ADMIN') ||
+      rolesStr.includes('DOMAIN_CHIEF_ADMIN')
+    const hasDomainAdmin =
+      rolesStr.includes('DOMAIN_ADMIN') && !rolesStr.includes('CHIEF_ADMIN')
+
+    // Security personnel see the Security Dashboard
+    // They may also have DOMAIN_USER role (to create their own appointments)
+    // But if they have SECURITY_CONTROL, they primarily function as security
+    // Exception: Chief admins and domain admins see the regular dashboard
+    const showSecurityDashboard =
+      hasSecurityRole && !hasChiefAdmin && !hasDomainAdmin
+
+    console.log('HomePage - role analysis:', {
+      hasSecurityRole,
+      hasChiefAdmin,
+      hasDomainAdmin,
+      showSecurityDashboard,
+    })
+
+    // Security personnel see the Security Dashboard
+    if (showSecurityDashboard) {
+      console.log('HomePage - routing to SecurityDashboard')
+      return <SecurityDashboard />
+    }
+
+    // All other domain users (chief admin, admin, user) see the regular dashboard
+    console.log('HomePage - routing to DomainChiefAdminDashboard')
     return <DomainChiefAdminDashboard />
   }
 
-  // Domain user sees their user dashboard
-  if (isDomainUser && activeDomain) {
-    return <DomainUserDashboard />
-  }
-
   return (
-    <Layout>
+    <ModernLayout>
       <div className="page-header">
         <h1 className="page-title">Dashboard</h1>
       </div>
@@ -77,8 +123,8 @@ export const HomePage: React.FC = () => {
             {isSuperAdmin
               ? 'You have super admin access to manage all domains'
               : activeDomain
-              ? `You're currently working in ${activeDomain.domainName}`
-              : 'Select a domain to get started'}
+                ? `You're currently working in ${activeDomain.domainName}`
+                : 'Select a domain to get started'}
           </p>
         </div>
 
@@ -186,6 +232,6 @@ export const HomePage: React.FC = () => {
           access domain-specific features.
         </div>
       )}
-    </Layout>
+    </ModernLayout>
   )
 }

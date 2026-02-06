@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Layout } from '../components/Layout'
+import { ModernLayout } from '../components/ModernLayout'
 import { useAuth } from '../contexts/AuthContext'
 import { useDomain } from '../hooks/useDomains'
 import {
@@ -76,12 +76,12 @@ export const DomainUserDashboard: React.FC = () => {
   }
 
   const handleDomainSwitch = (domainId: number) => {
-    selectDomain(domainId)
+    selectDomain(domainId, undefined, availableDomains)
     handleDomainMenuClose()
   }
 
   return (
-    <Layout>
+    <ModernLayout>
       <Box sx={{ p: 3 }}>
         {/* Suspended Domain Warning */}
         {isDomainSuspended && (
@@ -396,6 +396,6 @@ export const DomainUserDashboard: React.FC = () => {
           </Grid>
         </Grid>
       </Box>
-    </Layout>
+    </ModernLayout>
   )
 }
