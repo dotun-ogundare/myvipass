@@ -196,9 +196,9 @@ public class AppointmentController {
      * @param request check-in request
      * @return check-in response with appointment details
      */
-    @PreAuthorize("hasAnyRole('DOMAIN_SECURITY_CONTROL', 'DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PreAuthorize("hasRole('DOMAIN_SECURITY_CONTROL')")
     @PostMapping("/check-in")
-    @Operation(summary = "Check in visitor", description = "Check in a visitor using QR code or SMS code")
+    @Operation(summary = "Check in visitor", description = "Check in a visitor using QR code or SMS code. Only security personnel can perform check-ins.")
     public ResponseEntity<ApiResponse<CheckInResponse>> checkInVisitor(
             @Valid @RequestBody CheckInRequest request) {
         
@@ -216,9 +216,9 @@ public class AppointmentController {
      * @param request validation request with QR or SMS code
      * @return response with appointment details and validation status
      */
-    @PreAuthorize("hasAnyRole('DOMAIN_SECURITY_CONTROL', 'DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PreAuthorize("hasRole('DOMAIN_SECURITY_CONTROL')")
     @PostMapping("/validate")
-    @Operation(summary = "Validate QR/SMS code", description = "Validate a QR code or SMS code and get appointment details without checking in")
+    @Operation(summary = "Validate QR/SMS code", description = "Validate a QR code or SMS code and get appointment details. Only security personnel can validate codes.")
     public ResponseEntity<ApiResponse<CheckInResponse>> validateCode(
             @Valid @RequestBody CheckInRequest request) {
         
@@ -235,9 +235,9 @@ public class AppointmentController {
      * @param request check-out request
      * @return check-out response with appointment details
      */
-    @PreAuthorize("hasAnyRole('DOMAIN_SECURITY_CONTROL', 'DOMAIN_ADMIN', 'DOMAIN_CHIEF_ADMIN')")
+    @PreAuthorize("hasRole('DOMAIN_SECURITY_CONTROL')")
     @PostMapping("/check-out")
-    @Operation(summary = "Check out visitor", description = "Check out a visitor who is currently on premises")
+    @Operation(summary = "Check out visitor", description = "Check out a visitor who is currently on premises. Only security personnel can perform check-outs.")
     public ResponseEntity<ApiResponse<CheckInResponse>> checkOutVisitor(
             @Valid @RequestBody CheckInRequest request) {
         

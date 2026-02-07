@@ -140,11 +140,14 @@ function App() {
                 }
               />
 
-              {/* Check-In Page - Require Domain Selection */}
+              {/* Check-In Page - Security personnel only */}
               <Route
                 path="/check-in"
                 element={
-                  <ProtectedRoute requireDomain>
+                  <ProtectedRoute 
+                    requireDomain 
+                    requiredRoles={['DOMAIN_SECURITY_CONTROL', 'SECURITY_CONTROL']}
+                  >
                     <CheckInPage />
                   </ProtectedRoute>
                 }

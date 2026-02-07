@@ -111,7 +111,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
 
   const isDomainChiefAdmin = checkRole('DOMAIN_CHIEF_ADMIN')
   const isDomainAdmin = checkRole('DOMAIN_ADMIN')
-  const isDomainSecurity = checkRole('DOMAIN_SECURITY')
+  const isDomainSecurity = checkRole('SECURITY_CONTROL') || checkRole('DOMAIN_SECURITY_CONTROL')
   // Ordinary user = has DOMAIN_USER but not admin/chief/security
   const isOrdinaryUser =
     !isDomainChiefAdmin && !isDomainAdmin && !isDomainSecurity && !isSuperAdmin
