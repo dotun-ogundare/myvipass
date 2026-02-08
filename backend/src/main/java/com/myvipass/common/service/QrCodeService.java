@@ -47,8 +47,13 @@ public class QrCodeService {
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final int QR_CODE_WIDTH = 300;
-    private static final int QR_CODE_HEIGHT = 300;
-
+    private static final int QR_CODE_HEIGHT = 300;    
+    /**
+     * Cosmetic prefix shown to unauthorized scanners.
+     * 65 characters - must skip this count when parsing QR payload.
+     */
+    public static final String QR_PREFIX = "Rejected: Scan is only permitted at authorized facility boundary.";
+    public static final int QR_PREFIX_LENGTH = 65;
     @Value("${app.security.qr-secret}")
     private String qrSecret;
 
@@ -79,14 +84,21 @@ public class QrCodeService {
 
     /**
      * Validates a QR code payload.
+     * Handles both prefixed (new) and non-prefixed (legacy) payloads.
      * 
-     * @param encryptedPayload the Base64 encoded payload
+     * @param encryptedPayload the Base64 encoded payload (may include rejection prefix)
      * @return true if valid, false otherwise
      */
     public boolean validateQrPayload(String encryptedPayload) {
         try {
+            // Strip the cosmetic prefix if present (first 65 characters)
+            String cleanPayload = encryptedPayload;
+            if (encryptedPayload.startsWith(QR_PREFIX)) {
+                cleanPayload = encryptedPayload.substring(QR_PREFIX_LENGTH);
+            }
+            
             // Decode from Base64
-            String payload = new String(Base64.getDecoder().decode(encryptedPayload), StandardCharsets.UTF_8);
+            String payload = new String(Base64.getDecoder().decode(cleanPayload), StandardCharsets.UTF_8);
             
             // Split into UUID and signature
             String[] parts = payload.split("\\.");
@@ -111,7 +123,22 @@ public class QrCodeService {
     }
 
     /**
+     * Strips the cosmetic prefix from a QR payload if present.
+     * Used to get the clean payload for database lookups.
+     * 
+     * @param payload the QR payload (may include rejection prefix)
+     * @return the clean payload without prefix
+     */
+    public String stripPrefix(String payload) {
+        if (payload != null && payload.startsWith(QR_PREFIX)) {
+            return payload.substring(QR_PREFIX_LENGTH);
+        }
+        return payload;
+    }
+
+    /**
      * Generates a QR code image as byte array.
+     * Prepends rejection message for unauthorized scanners.
      * 
      * @param payload the data to encode in QR code
      * @return QR code image as PNG byte array
@@ -126,9 +153,13 @@ public class QrCodeService {
             hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
             hints.put(EncodeHintType.MARGIN, 1);
             
+            // Prepend rejection message for unauthorized scanners
+            String prefixedPayload = QR_PREFIX + payload;
+            log.info("Generating QR with prefix. Content starts with: {}", prefixedPayload.substring(0, Math.min(80, prefixedPayload.length())));
+            
             // Generate QR code matrix
             BitMatrix bitMatrix = qrCodeWriter.encode(
-                payload,
+                prefixedPayload,
                 BarcodeFormat.QR_CODE,
                 QR_CODE_WIDTH,
                 QR_CODE_HEIGHT,

@@ -583,8 +583,9 @@ public class AppointmentService {
                 throw new ValidationException("Invalid QR code signature");
             }
             
-            // Find by QR payload
-            return appointmentRepository.findByQrPayloadAndDomainId(request.getQrPayload(), domainId)
+            // Strip cosmetic prefix and find by clean QR payload
+            String cleanPayload = qrCodeService.stripPrefix(request.getQrPayload());
+            return appointmentRepository.findByQrPayloadAndDomainId(cleanPayload, domainId)
                 .orElseThrow(() -> new ResourceNotFoundException("No appointment found for this QR code"));
         } 
         else if (request.getSmsCode() != null && !request.getSmsCode().isBlank()) {
