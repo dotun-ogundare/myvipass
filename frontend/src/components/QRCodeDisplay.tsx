@@ -3,6 +3,9 @@ import { Box, Typography, Paper, Button } from '@mui/material'
 import { DownloadOutlined, PrintOutlined } from '@mui/icons-material'
 import QRCode from 'qrcode'
 
+// Cosmetic prefix shown to unauthorized scanners (65 characters)
+const QR_PREFIX = 'Rejected: Scan is only permitted at authorized facility boundary.'
+
 interface QRCodeDisplayProps {
   data: string
   size?: number
@@ -24,9 +27,11 @@ export default function QRCodeDisplay({
 
   useEffect(() => {
     if (canvasRef.current && data) {
+      // Prepend rejection message for unauthorized scanners
+      const prefixedData = QR_PREFIX + data
       QRCode.toCanvas(
         canvasRef.current,
-        data,
+        prefixedData,
         {
           width: size,
           margin: 2,
