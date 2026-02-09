@@ -18,10 +18,15 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
     private final String fromEmail;
+    private final String frontendUrl;
 
-    public EmailService(JavaMailSender mailSender, @Value("${spring.mail.from}") String fromEmail) {
+    public EmailService(
+            JavaMailSender mailSender,
+            @Value("${spring.mail.from}") String fromEmail,
+            @Value("${app.frontend.url:http://localhost:5173}") String frontendUrl) {
         this.mailSender = mailSender;
         this.fromEmail = fromEmail;
+        this.frontendUrl = frontendUrl;
     }
 
     /**
@@ -239,7 +244,7 @@ public class EmailService {
                                         <table width="100%%" cellpadding="0" cellspacing="0">
                                             <tr>
                                                 <td align="center" style="padding: 20px 0;">
-                                                    <a href="http://localhost:5173/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
+                                                    <a href="%s/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
                                                 </td>
                                             </tr>
                                         </table>
@@ -269,7 +274,8 @@ public class EmailService {
             """,
             fullName,
             domainTypeName,
-            domainName
+            domainName,
+            frontendUrl
         );
 
         sendHtmlEmail(
@@ -489,7 +495,7 @@ public class EmailService {
                                         <table width="100%%" cellpadding="0" cellspacing="0">
                                             <tr>
                                                 <td align="center" style="padding: 20px 0;">
-                                                    <a href="http://localhost:5173/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
+                                                    <a href="%s/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
                                                 </td>
                                             </tr>
                                         </table>
@@ -523,7 +529,8 @@ public class EmailService {
             domainTypeName,
             domainName,
             domainName,
-            role
+            role,
+            frontendUrl
         );
 
         sendHtmlEmail(
@@ -605,7 +612,7 @@ public class EmailService {
                                         <table width="100%%" cellpadding="0" cellspacing="0">
                                             <tr>
                                                 <td align="center" style="padding: 20px 0;">
-                                                    <a href="http://localhost:5173/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
+                                                    <a href="%s/login" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Log In to ViPass</a>
                                                 </td>
                                             </tr>
                                         </table>
@@ -639,6 +646,7 @@ public class EmailService {
             domainTypeNameCapitalized,
             domainName,
             newRole,
+            frontendUrl,
             domainTypeName
         );
 

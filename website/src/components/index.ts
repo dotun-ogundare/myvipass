@@ -1,0 +1,8 @@
+export { default as Header } from './Header'
+export { default as HeroSection } from './HeroSection'
+export { default as CoreValueSection } from './CoreValueSection'
+export { default as UseCasesSection } from './UseCasesSection'
+export { default as TrustSection } from './TrustSection'
+export { default as ProductPositioningSection } from './ProductPositioningSection'
+export { default as FinalCTASection } from './FinalCTASection'
+export { default as Footer } from './Footer'

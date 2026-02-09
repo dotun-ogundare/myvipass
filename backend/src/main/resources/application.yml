@@ -58,9 +58,12 @@ spring:
 
 app:
   frontend:
-    url: ${FRONTEND_URL:http://localhost:5173}
+    url: ${FRONTEND_URL:https://nonrecessive-unisolationist-mickie.ngrok-free.dev}
   password-reset:
     token-validity-hours: 24
+  setup:
+    base-url: ${SETUP_BASE_URL:https://nonrecessive-unisolationist-mickie.ngrok-free.dev/setup-password}
+    token-validity-hours: 48
   security:
     qr-secret: ${QR_SIGNATURE_SECRET:vipass-qr-signature-secret-change-in-production}
 
@@ -106,14 +109,14 @@ vipass:
     allowed-extensions: jpg,jpeg,png,gif
 
   setup:
-    base-url: ${SETUP_BASE_URL:http://localhost:5173/setup-password}
+    base-url: ${SETUP_BASE_URL:https://nonrecessive-unisolationist-mickie.ngrok-free.dev/setup-password}
     token-validity-hours: 48
 
   domain:
     onboarding:
       token-validity-hours: 72 # 3 days
-      setup-url: ${SETUP_URL:http://localhost:5173/setup-password}
-      base-url: ${APP_BASE_URL:http://localhost:3000}
+      setup-url: ${SETUP_URL:https://nonrecessive-unisolationist-mickie.ngrok-free.dev/setup-password}
+      base-url: ${APP_BASE_URL:https://nonrecessive-unisolationist-mickie.ngrok-free.dev}
 
 # Swagger/OpenAPI Configuration
 springdoc:
