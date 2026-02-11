@@ -18,7 +18,8 @@ const footerColumns = {
       { label: 'Contact Us', href: '#contact' },
       { label: 'Data Processing Agreement', href: '#dpa' },
       { label: 'Customer Stories', href: '#stories' },
-      { label: 'Referral Program', href: '#referral' },
+      { label: 'Referral Program', href: '/referral' },
+      { label: 'Affiliate Program', href: '/affiliate' },
     ],
   },
   solutions: {

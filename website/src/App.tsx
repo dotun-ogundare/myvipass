@@ -1,31 +1,15 @@
-import { Box } from '@mui/material'
-import {
-  Header,
-  HeroSection,
-  CoreValueSection,
-  UseCasesSection,
-  TrustSection,
-  ProductPositioningSection,
-  FinalCTASection,
-  Footer,
-} from './components'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { HomePage, ReferralPage, AffiliatePage } from './pages'
 
 function App() {
   return (
-    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Header />
-
-      <Box component="main" sx={{ flex: 1 }}>
-        <HeroSection />
-        <CoreValueSection />
-        <UseCasesSection />
-        <TrustSection />
-        <ProductPositioningSection />
-        <FinalCTASection />
-      </Box>
-
-      <Footer />
-    </Box>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/referral" element={<ReferralPage />} />
+        <Route path="/affiliate" element={<AffiliatePage />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 
