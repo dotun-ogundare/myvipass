@@ -108,7 +108,7 @@ export function DomainsPage() {
   // Filter out Global System Access domain (super admin's own domain)
   const allDomains = data?.data?.content || []
   const filteredDomains = allDomains.filter(
-    (domain) => domain.name !== 'Global System Access'
+    (domain) => domain.name !== 'Global System Access',
   )
 
   // Sort domains
@@ -132,7 +132,7 @@ export function DomainsPage() {
   })
 
   const getStatusColor = (
-    status: DomainStatus
+    status: DomainStatus,
   ): 'success' | 'warning' | 'error' | 'default' => {
     switch (status) {
       case DomainStatus.ACTIVE:
@@ -200,7 +200,7 @@ export function DomainsPage() {
         await domainService.updateDomainWithFormData(
           selectedDomain.id,
           request,
-          logoFile
+          logoFile,
         )
       } else {
         // Use regular JSON endpoint if no logo update
@@ -444,7 +444,7 @@ export function DomainsPage() {
                   <Typography variant="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
                     {domains.reduce(
                       (sum, d) => sum + (d.activeMemberCount || 0),
-                      0
+                      0,
                     )}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
@@ -469,7 +469,7 @@ export function DomainsPage() {
                     {domains.length > 0
                       ? (
                           (domains.filter(
-                            (d) => d.status === DomainStatus.ACTIVE
+                            (d) => d.status === DomainStatus.ACTIVE,
                           ).length /
                             domains.length) *
                           100
@@ -815,6 +815,8 @@ export function DomainsPage() {
                 }
               >
                 <MenuItem value="ESTATE">Residential Estate</MenuItem>
+                <MenuItem value="ORGANIZATION">Organization</MenuItem>
+                <MenuItem value="EVENT">Event</MenuItem>
                 <MenuItem value="OFFICE_COMPLEX">Office Complex</MenuItem>
                 <MenuItem value="SCHOOL">School</MenuItem>
                 <MenuItem value="HOSPITAL">Hospital</MenuItem>
@@ -1074,7 +1076,7 @@ export function DomainsPage() {
                   size="small"
                   color={
                     getStatusColor(
-                      viewDomain?.status || DomainStatus.ACTIVE
+                      viewDomain?.status || DomainStatus.ACTIVE,
                     ) as any
                   }
                 />

@@ -23,6 +23,9 @@ public class DomainOnboardingRequest {
     private String type; // ESTATE, ORGANIZATION, EVENT
     private String contactPhone;
     private String sector;
+    private String city;
+    private String state;
+    private String country;
 
     // Logo file will be handled separately in multipart request
 }

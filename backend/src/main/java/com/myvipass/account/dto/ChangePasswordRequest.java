@@ -34,4 +34,9 @@ public class ChangePasswordRequest {
      */
     @NotBlank(message = "Password confirmation is required")
     private String confirmPassword;
+
+    /**
+     * Password strength score (0-100) calculated by zxcvbn
+     */
+    private Integer passwordStrengthScore;
 }

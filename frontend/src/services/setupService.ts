@@ -6,6 +6,9 @@ export interface CompleteSetupRequest {
   password: string
   phone?: string
   domainData?: UpdateDomainData
+  discoverySource?: string
+  referralCodeUsed?: string
+  passwordStrengthScore?: number
 }
 
 export interface UpdateDomainData {
@@ -42,14 +45,14 @@ export const setupService = {
 
   completeSetup: async (
     request: CompleteSetupRequest,
-    logoFile?: File
+    logoFile?: File,
   ): Promise<void> => {
     const formData = new FormData()
 
     // Add the request as a JSON blob
     formData.append(
       'request',
-      new Blob([JSON.stringify(request)], { type: 'application/json' })
+      new Blob([JSON.stringify(request)], { type: 'application/json' }),
     )
 
     // Add logo file if provided

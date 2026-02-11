@@ -26,4 +26,13 @@ public class CompleteAccountSetupRequest {
     
     // Optional domain data that chief admin can update during setup
     private DomainUpdateData domainData;
+    
+    // How the user discovered the platform (marketing analytics)
+    private String discoverySource;
+    
+    // Referral code provided by the user (used to identify inviter, not stored on this account)
+    private String referralCodeUsed;
+    
+    // Password strength score (0-100) as calculated by zxcvbn
+    private Integer passwordStrengthScore;
 }

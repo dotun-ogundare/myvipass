@@ -29,6 +29,7 @@ import {
 } from '@mui/icons-material'
 import { formatRolesString } from '../utils/roleDisplayUtils'
 import { accountService } from '../services/accountService'
+import { PasswordStrengthMeter } from './PasswordStrengthMeter'
 import '../styles/global.css'
 
 export const Navbar: React.FC = () => {
@@ -36,7 +37,7 @@ export const Navbar: React.FC = () => {
   const navigate = useNavigate()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const [settingsAnchorEl, setSettingsAnchorEl] = useState<null | HTMLElement>(
-    null
+    null,
   )
 
   // Profile dialog state
@@ -57,12 +58,14 @@ export const Navbar: React.FC = () => {
   })
   const [passwordLoading, setPasswordLoading] = useState(false)
   const [passwordError, setPasswordError] = useState('')
+  const [passwordMeetsStrength, setPasswordMeetsStrength] = useState(false)
+  const [passwordStrengthScore, setPasswordStrengthScore] = useState<number>(0)
 
   // Snackbar state
   const [snackbarOpen, setSnackbarOpen] = useState(false)
   const [snackbarMessage, setSnackbarMessage] = useState('')
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
-    'success'
+    'success',
   )
 
   const handleLogout = async () => {
@@ -118,7 +121,7 @@ export const Navbar: React.FC = () => {
       setProfileDialogOpen(false)
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update profile'
+        error.response?.data?.message || 'Failed to update profile',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -148,21 +151,24 @@ export const Navbar: React.FC = () => {
   }
 
   const handlePasswordSubmit = async () => {
+    if (!passwordMeetsStrength) {
+      setPasswordError('Password does not meet strength requirements')
+      return
+    }
+
     if (passwordFormData.newPassword !== passwordFormData.confirmPassword) {
       setPasswordError('New passwords do not match')
       return
     }
 
-    if (passwordFormData.newPassword.length < 8) {
-      setPasswordError('Password must be at least 8 characters long')
-      return
-    }
-
     setPasswordLoading(true)
     try {
-      await accountService.changePassword(passwordFormData)
+      await accountService.changePassword({
+        ...passwordFormData,
+        passwordStrengthScore: passwordStrengthScore,
+      })
       setSnackbarMessage(
-        'Password changed successfully! Check your email for confirmation.'
+        'Password changed successfully! Check your email for confirmation.',
       )
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
@@ -172,6 +178,8 @@ export const Navbar: React.FC = () => {
         newPassword: '',
         confirmPassword: '',
       })
+      setPasswordMeetsStrength(false)
+      setPasswordStrengthScore(0)
     } catch (error: any) {
       const errorMessage =
         error.response?.data?.message || 'Failed to change password'
@@ -464,7 +472,13 @@ export const Navbar: React.FC = () => {
             margin="normal"
             required
             autoComplete="new-password"
-            helperText="Password must be at least 8 characters long"
+          />
+          {/* Password Strength Meter */}
+          <PasswordStrengthMeter
+            password={passwordFormData.newPassword}
+            minStrength={65}
+            onValidationChange={setPasswordMeetsStrength}
+            onScoreChange={setPasswordStrengthScore}
           />
           <TextField
             fullWidth
@@ -476,8 +490,18 @@ export const Navbar: React.FC = () => {
             margin="normal"
             required
             autoComplete="new-password"
-            error={!!passwordError}
-            helperText={passwordError}
+            error={
+              (passwordFormData.confirmPassword.length > 0 &&
+                passwordFormData.newPassword !==
+                  passwordFormData.confirmPassword) ||
+              !!passwordError
+            }
+            helperText={
+              passwordFormData.confirmPassword.length > 0 &&
+              passwordFormData.newPassword !== passwordFormData.confirmPassword
+                ? 'Passwords do not match'
+                : passwordError
+            }
           />
         </DialogContent>
         <DialogActions>
@@ -495,7 +519,9 @@ export const Navbar: React.FC = () => {
               passwordLoading ||
               !passwordFormData.currentPassword ||
               !passwordFormData.newPassword ||
-              !passwordFormData.confirmPassword
+              !passwordFormData.confirmPassword ||
+              !passwordMeetsStrength ||
+              passwordFormData.newPassword !== passwordFormData.confirmPassword
             }
           >
             {passwordLoading ? 'Changing...' : 'Change Password'}

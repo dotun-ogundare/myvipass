@@ -14,6 +14,8 @@ import com.myvipass.membership.entity.DomainMembership;
 import com.myvipass.membership.entity.DomainRole;
 import com.myvipass.membership.repository.DomainMembershipRepository;
 import com.myvipass.membership.repository.DomainRoleRepository;
+import com.myvipass.referral.entity.Referral;
+import com.myvipass.referral.repository.ReferralRepository;
 import com.myvipass.common.enums.DomainStatus;
 import com.myvipass.common.enums.MembershipStatus;
 import com.myvipass.common.enums.Role;
@@ -37,6 +39,7 @@ public class AccountSetupService {
     private final DomainRepository domainRepository;
     private final DomainMembershipRepository membershipRepository;
     private final DomainRoleRepository domainRoleRepository;
+    private final ReferralRepository referralRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
 
@@ -161,6 +164,8 @@ public class AccountSetupService {
                             .fullName(request.getFullName())
                             .phone(request.getPhone())
                             .passwordHash(passwordEncoder.encode(request.getPassword()))
+                            .discoverySource(request.getDiscoverySource())
+                            .passwordStrengthScore(request.getPasswordStrengthScore())
                             .isLocked(false)
                             .build();
                     return accountRepository.save(newAccount);
@@ -177,9 +182,40 @@ public class AccountSetupService {
         if (request.getPhone() != null && !request.getPhone().isBlank()) {
             account.setPhone(request.getPhone());
         }
+        // Set discovery source if provided
+        if (request.getDiscoverySource() != null && !request.getDiscoverySource().isBlank()) {
+            account.setDiscoverySource(request.getDiscoverySource());
+        }
+        // Set password strength score if provided
+        if (request.getPasswordStrengthScore() != null) {
+            account.setPasswordStrengthScore(request.getPasswordStrengthScore());
+        }
         
         Account savedAccount = accountRepository.save(account);
         log.info("Account password set for email: {}", setupToken.getEmail());
+
+        // Handle referral code if provided - create referral relationship
+        if (request.getReferralCodeUsed() != null && !request.getReferralCodeUsed().isBlank()) {
+            accountRepository.findByReferralCode(request.getReferralCodeUsed())
+                    .ifPresentOrElse(
+                            inviter -> {
+                                // Check if the invitee already has a referral record
+                                if (!referralRepository.existsByInviteeId(savedAccount.getId())) {
+                                    Referral referral = Referral.builder()
+                                            .inviter(inviter)
+                                            .invitee(savedAccount)
+                                            .build();
+                                    referralRepository.save(referral);
+                                    log.info("Referral created: inviter={}, invitee={}", 
+                                            inviter.getEmail(), savedAccount.getEmail());
+                                } else {
+                                    log.info("Invitee {} already has a referral record, skipping", 
+                                            savedAccount.getEmail());
+                                }
+                            },
+                            () -> log.warn("Invalid referral code provided: {}", request.getReferralCodeUsed())
+                    );
+        }
 
         // Check if membership already exists (from addMemberWithSetup)
         boolean membershipExists = membershipRepository.findByAccountIdAndDomainId(

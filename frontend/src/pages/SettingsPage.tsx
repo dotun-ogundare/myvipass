@@ -30,6 +30,7 @@ import {
 import { accountService } from '../services/accountService'
 import { domainService } from '../services/domainService'
 import { formatRolesString } from '../utils/roleDisplayUtils'
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter'
 
 interface TabPanelProps {
   children?: React.ReactNode
@@ -63,7 +64,7 @@ function a11yProps(index: number) {
 export const SettingsPage: React.FC = () => {
   const { user, activeDomain } = useAuth()
   const { data: domainData, refetch: refetchDomain } = useDomain(
-    activeDomain?.domainId || 0
+    activeDomain?.domainId || 0,
   )
   const domain = domainData?.data
 
@@ -73,7 +74,7 @@ export const SettingsPage: React.FC = () => {
   const [snackbarOpen, setSnackbarOpen] = useState(false)
   const [snackbarMessage, setSnackbarMessage] = useState('')
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
-    'success'
+    'success',
   )
 
   // Account form state
@@ -94,6 +95,8 @@ export const SettingsPage: React.FC = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [passwordMeetsStrength, setPasswordMeetsStrength] = useState(false)
+  const [passwordStrengthScore, setPasswordStrengthScore] = useState<number>(0)
 
   // Domain settings form state
   const [domainFormData, setDomainFormData] = useState({
@@ -165,7 +168,7 @@ export const SettingsPage: React.FC = () => {
       setSnackbarOpen(true)
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update account'
+        error.response?.data?.message || 'Failed to update account',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -184,24 +187,12 @@ export const SettingsPage: React.FC = () => {
   }
 
   const validatePassword = (): boolean => {
-    if (passwordFormData.newPassword.length < 8) {
-      setPasswordError('Password must be at least 8 characters long')
+    if (!passwordMeetsStrength) {
+      setPasswordError('Password does not meet strength requirements')
       return false
     }
     if (passwordFormData.newPassword !== passwordFormData.confirmPassword) {
       setPasswordError('New password and confirmation do not match')
-      return false
-    }
-    if (!/[A-Z]/.test(passwordFormData.newPassword)) {
-      setPasswordError('Password must contain at least one uppercase letter')
-      return false
-    }
-    if (!/[a-z]/.test(passwordFormData.newPassword)) {
-      setPasswordError('Password must contain at least one lowercase letter')
-      return false
-    }
-    if (!/[0-9]/.test(passwordFormData.newPassword)) {
-      setPasswordError('Password must contain at least one number')
       return false
     }
     return true
@@ -216,19 +207,22 @@ export const SettingsPage: React.FC = () => {
         currentPassword: passwordFormData.currentPassword,
         newPassword: passwordFormData.newPassword,
         confirmPassword: passwordFormData.confirmPassword,
+        passwordStrengthScore: passwordStrengthScore,
       })
       setSnackbarMessage('Password updated successfully')
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
-      // Clear form
+      // Clear form and reset strength states
       setPasswordFormData({
         currentPassword: '',
         newPassword: '',
         confirmPassword: '',
       })
+      setPasswordMeetsStrength(false)
+      setPasswordStrengthScore(0)
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update password'
+        error.response?.data?.message || 'Failed to update password',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -273,7 +267,7 @@ export const SettingsPage: React.FC = () => {
         await domainService.updateDomainWithFormData(
           activeDomain.domainId,
           updateData,
-          domainLogoFile
+          domainLogoFile,
         )
         setDomainLogoFile(null)
         if (logoPreviewUrl) {
@@ -291,7 +285,7 @@ export const SettingsPage: React.FC = () => {
       setSnackbarOpen(true)
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update domain settings'
+        error.response?.data?.message || 'Failed to update domain settings',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -421,7 +415,7 @@ export const SettingsPage: React.FC = () => {
                     label="Role"
                     value={formatRolesString(
                       activeDomain?.roles || '',
-                      activeDomain?.domainType
+                      activeDomain?.domainType,
                     )}
                     disabled
                     helperText="Role is assigned by domain administrators"
@@ -509,7 +503,6 @@ export const SettingsPage: React.FC = () => {
                     value={passwordFormData.newPassword}
                     onChange={handlePasswordChange}
                     required
-                    helperText="Must be at least 8 characters with uppercase, lowercase, and number"
                     InputProps={{
                       endAdornment: (
                         <InputAdornment position="end">
@@ -526,6 +519,13 @@ export const SettingsPage: React.FC = () => {
                         </InputAdornment>
                       ),
                     }}
+                  />
+                  {/* Password Strength Meter */}
+                  <PasswordStrengthMeter
+                    password={passwordFormData.newPassword}
+                    minStrength={65}
+                    onValidationChange={setPasswordMeetsStrength}
+                    onScoreChange={setPasswordStrengthScore}
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
@@ -581,7 +581,10 @@ export const SettingsPage: React.FC = () => {
                     passwordLoading ||
                     !passwordFormData.currentPassword ||
                     !passwordFormData.newPassword ||
-                    !passwordFormData.confirmPassword
+                    !passwordFormData.confirmPassword ||
+                    !passwordMeetsStrength ||
+                    passwordFormData.newPassword !==
+                      passwordFormData.confirmPassword
                   }
                   sx={{ minWidth: 160 }}
                 >

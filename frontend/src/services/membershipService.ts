@@ -19,25 +19,58 @@ export interface AddMemberWithSetupRequest {
   membershipPosition?: string
 }
 
+export interface BulkAddMembersRequest {
+  emails: string[]
+  domainId: number
+  role: string
+  membershipUnit?: string
+  membershipPosition?: string
+}
+
+export interface BulkMemberResult {
+  email: string
+  error?: string
+  membershipId?: number
+}
+
+export interface BulkAddMembersResponse {
+  totalProcessed: number
+  successCount: number
+  failedCount: number
+  successful: BulkMemberResult[]
+  failed: BulkMemberResult[]
+}
+
 export const membershipService = {
   // Add member with account creation and setup email
   async addMemberWithSetup(
-    data: AddMemberWithSetupRequest
+    data: AddMemberWithSetupRequest,
   ): Promise<ApiResponse<Membership>> {
     const response = await apiClient.post<ApiResponse<Membership>>(
       '/memberships/add-with-setup',
-      data
+      data,
+    )
+    return response.data
+  },
+
+  // Bulk add members with account creation and setup emails
+  async bulkAddMembersWithSetup(
+    data: BulkAddMembersRequest,
+  ): Promise<ApiResponse<BulkAddMembersResponse>> {
+    const response = await apiClient.post<ApiResponse<BulkAddMembersResponse>>(
+      '/memberships/bulk-add-with-setup',
+      data,
     )
     return response.data
   },
 
   // Create membership
   async createMembership(
-    data: CreateMembershipRequest
+    data: CreateMembershipRequest,
   ): Promise<ApiResponse<Membership>> {
     const response = await apiClient.post<ApiResponse<Membership>>(
       '/memberships',
-      data
+      data,
     )
     return response.data
   },
@@ -45,7 +78,7 @@ export const membershipService = {
   // Get membership by ID
   async getMembership(membershipId: number): Promise<ApiResponse<Membership>> {
     const response = await apiClient.get<ApiResponse<Membership>>(
-      `/memberships/${membershipId}`
+      `/memberships/${membershipId}`,
     )
     return response.data
   },
@@ -54,13 +87,13 @@ export const membershipService = {
   async getMembershipsByDomain(
     domainId: number,
     page: number = 0,
-    size: number = 20
+    size: number = 20,
   ): Promise<ApiResponse<PageResponse<Membership>>> {
     const response = await apiClient.get<ApiResponse<PageResponse<Membership>>>(
       `/memberships/domain/${domainId}`,
       {
         params: { page, size },
-      }
+      },
     )
     return response.data
   },
@@ -69,13 +102,13 @@ export const membershipService = {
   async getMembershipsByAccount(
     accountId: number,
     page: number = 0,
-    size: number = 20
+    size: number = 20,
   ): Promise<ApiResponse<PageResponse<Membership>>> {
     const response = await apiClient.get<ApiResponse<PageResponse<Membership>>>(
       `/memberships/account/${accountId}`,
       {
         params: { page, size },
-      }
+      },
     )
     return response.data
   },
@@ -83,11 +116,11 @@ export const membershipService = {
   // Update membership roles
   async updateMembershipRoles(
     membershipId: number,
-    data: UpdateMembershipRolesRequest
+    data: UpdateMembershipRolesRequest,
   ): Promise<ApiResponse<Membership>> {
     const response = await apiClient.put<ApiResponse<Membership>>(
       `/memberships/${membershipId}/roles`,
-      data
+      data,
     )
     return response.data
   },
@@ -95,7 +128,7 @@ export const membershipService = {
   // Suspend membership
   async suspendMembership(membershipId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/memberships/${membershipId}/suspend`
+      `/memberships/${membershipId}/suspend`,
     )
     return response.data
   },
@@ -103,7 +136,7 @@ export const membershipService = {
   // Activate membership
   async activateMembership(membershipId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/memberships/${membershipId}/activate`
+      `/memberships/${membershipId}/activate`,
     )
     return response.data
   },
@@ -111,7 +144,7 @@ export const membershipService = {
   // Revoke membership
   async revokeMembership(membershipId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/memberships/${membershipId}/revoke`
+      `/memberships/${membershipId}/revoke`,
     )
     return response.data
   },
@@ -119,7 +152,7 @@ export const membershipService = {
   // Remove member from domain
   async removeMember(membershipId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.delete<ApiResponse<void>>(
-      `/memberships/${membershipId}`
+      `/memberships/${membershipId}`,
     )
     return response.data
   },
@@ -127,11 +160,11 @@ export const membershipService = {
   // Update membership profile
   async updateMembershipProfile(
     membershipId: number,
-    data: UpdateMembershipProfileRequest
+    data: UpdateMembershipProfileRequest,
   ): Promise<ApiResponse<MembershipProfile>> {
     const response = await apiClient.put<ApiResponse<MembershipProfile>>(
       `/memberships/${membershipId}/profile`,
-      data
+      data,
     )
     return response.data
   },
@@ -139,21 +172,21 @@ export const membershipService = {
   // Update membership details (position and unit)
   async updateMembershipDetails(
     membershipId: number,
-    data: { membershipPosition?: string; membershipUnit?: string }
+    data: { membershipPosition?: string; membershipUnit?: string },
   ): Promise<ApiResponse<Membership>> {
     const response = await apiClient.put<ApiResponse<Membership>>(
       `/memberships/${membershipId}`,
-      data
+      data,
     )
     return response.data
   },
 
   // Get membership profile
   async getMembershipProfile(
-    membershipId: number
+    membershipId: number,
   ): Promise<ApiResponse<MembershipProfile>> {
     const response = await apiClient.get<ApiResponse<MembershipProfile>>(
-      `/memberships/${membershipId}/profile`
+      `/memberships/${membershipId}/profile`,
     )
     return response.data
   },

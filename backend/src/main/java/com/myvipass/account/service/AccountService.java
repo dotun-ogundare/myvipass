@@ -188,6 +188,12 @@ public class AccountService {
 
         // Update password
         account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        
+        // Update password strength score if provided
+        if (request.getPasswordStrengthScore() != null) {
+            account.setPasswordStrengthScore(request.getPasswordStrengthScore());
+        }
+        
         accountRepository.save(account);
 
         // Send email notification

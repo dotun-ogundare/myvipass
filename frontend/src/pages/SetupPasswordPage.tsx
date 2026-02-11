@@ -16,6 +16,13 @@ import {
   StepLabel,
   Stack,
   Divider,
+  Checkbox,
+  FormControlLabel,
+  Link,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
 } from '@mui/material'
 import {
   Visibility,
@@ -34,8 +41,211 @@ import {
   CloudUpload,
 } from '@mui/icons-material'
 import { setupService, type DomainSetupInfo } from '../services/setupService'
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter'
 
-const steps = ['Review Domain Details', 'Complete Your Profile']
+const COUNTRIES = [
+  'Afghanistan',
+  'Albania',
+  'Algeria',
+  'Andorra',
+  'Angola',
+  'Antigua and Barbuda',
+  'Argentina',
+  'Armenia',
+  'Australia',
+  'Austria',
+  'Azerbaijan',
+  'Bahamas',
+  'Bahrain',
+  'Bangladesh',
+  'Barbados',
+  'Belarus',
+  'Belgium',
+  'Belize',
+  'Benin',
+  'Bhutan',
+  'Bolivia',
+  'Bosnia and Herzegovina',
+  'Botswana',
+  'Brazil',
+  'Brunei',
+  'Bulgaria',
+  'Burkina Faso',
+  'Burundi',
+  'Cabo Verde',
+  'Cambodia',
+  'Cameroon',
+  'Canada',
+  'Central African Republic',
+  'Chad',
+  'Chile',
+  'China',
+  'Colombia',
+  'Comoros',
+  'Congo',
+  'Costa Rica',
+  'Croatia',
+  'Cuba',
+  'Cyprus',
+  'Czech Republic',
+  'Denmark',
+  'Djibouti',
+  'Dominica',
+  'Dominican Republic',
+  'Ecuador',
+  'Egypt',
+  'El Salvador',
+  'Equatorial Guinea',
+  'Eritrea',
+  'Estonia',
+  'Eswatini',
+  'Ethiopia',
+  'Fiji',
+  'Finland',
+  'France',
+  'Gabon',
+  'Gambia',
+  'Georgia',
+  'Germany',
+  'Ghana',
+  'Greece',
+  'Grenada',
+  'Guatemala',
+  'Guinea',
+  'Guinea-Bissau',
+  'Guyana',
+  'Haiti',
+  'Honduras',
+  'Hungary',
+  'Iceland',
+  'India',
+  'Indonesia',
+  'Iran',
+  'Iraq',
+  'Ireland',
+  'Israel',
+  'Italy',
+  'Jamaica',
+  'Japan',
+  'Jordan',
+  'Kazakhstan',
+  'Kenya',
+  'Kiribati',
+  'Kosovo',
+  'Kuwait',
+  'Kyrgyzstan',
+  'Laos',
+  'Latvia',
+  'Lebanon',
+  'Lesotho',
+  'Liberia',
+  'Libya',
+  'Liechtenstein',
+  'Lithuania',
+  'Luxembourg',
+  'Madagascar',
+  'Malawi',
+  'Malaysia',
+  'Maldives',
+  'Mali',
+  'Malta',
+  'Marshall Islands',
+  'Mauritania',
+  'Mauritius',
+  'Mexico',
+  'Micronesia',
+  'Moldova',
+  'Monaco',
+  'Mongolia',
+  'Montenegro',
+  'Morocco',
+  'Mozambique',
+  'Myanmar',
+  'Namibia',
+  'Nauru',
+  'Nepal',
+  'Netherlands',
+  'New Zealand',
+  'Nicaragua',
+  'Niger',
+  'Nigeria',
+  'North Korea',
+  'North Macedonia',
+  'Norway',
+  'Oman',
+  'Pakistan',
+  'Palau',
+  'Palestine',
+  'Panama',
+  'Papua New Guinea',
+  'Paraguay',
+  'Peru',
+  'Philippines',
+  'Poland',
+  'Portugal',
+  'Qatar',
+  'Romania',
+  'Russia',
+  'Rwanda',
+  'Saint Kitts and Nevis',
+  'Saint Lucia',
+  'Saint Vincent and the Grenadines',
+  'Samoa',
+  'San Marino',
+  'Sao Tome and Principe',
+  'Saudi Arabia',
+  'Senegal',
+  'Serbia',
+  'Seychelles',
+  'Sierra Leone',
+  'Singapore',
+  'Slovakia',
+  'Slovenia',
+  'Solomon Islands',
+  'Somalia',
+  'South Africa',
+  'South Korea',
+  'South Sudan',
+  'Spain',
+  'Sri Lanka',
+  'Sudan',
+  'Suriname',
+  'Sweden',
+  'Switzerland',
+  'Syria',
+  'Taiwan',
+  'Tajikistan',
+  'Tanzania',
+  'Thailand',
+  'Timor-Leste',
+  'Togo',
+  'Tonga',
+  'Trinidad and Tobago',
+  'Tunisia',
+  'Turkey',
+  'Turkmenistan',
+  'Tuvalu',
+  'Uganda',
+  'Ukraine',
+  'United Arab Emirates',
+  'United Kingdom',
+  'United States',
+  'Uruguay',
+  'Uzbekistan',
+  'Vanuatu',
+  'Vatican City',
+  'Venezuela',
+  'Vietnam',
+  'Yemen',
+  'Zambia',
+  'Zimbabwe',
+]
+
+const steps = [
+  'Review Domain Details',
+  'Discovery Information',
+  'Complete Your Profile',
+]
 
 export const SetupPasswordPage = () => {
   const [searchParams] = useSearchParams()
@@ -67,11 +277,19 @@ export const SetupPasswordPage = () => {
   const [confirmPassword, setConfirmPassword] = useState<string>('')
   const [phoneNumber, setPhoneNumber] = useState<string>('')
   const [showPassword, setShowPassword] = useState(false)
+  const [passwordMeetsStrength, setPasswordMeetsStrength] = useState(false)
+  const [passwordStrengthScore, setPasswordStrengthScore] = useState<number>(0)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [accountAlreadySetup, setAccountAlreadySetup] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+
+  // Step 2: Discovery Information
+  const [discoverySource, setDiscoverySource] = useState<string>('')
+  const [discoverySourceOther, setDiscoverySourceOther] = useState<string>('')
+  const [referralCodeUsed, setReferralCodeUsed] = useState<string>('')
 
   useEffect(() => {
     const tokenParam = searchParams.get('token')
@@ -123,7 +341,7 @@ export const SetupPasswordPage = () => {
       } else {
         setError(
           err.response?.data?.message ||
-            'Failed to load domain information. The setup link may be invalid or expired.'
+            'Failed to load domain information. The setup link may be invalid or expired.',
         )
       }
     } finally {
@@ -155,10 +373,14 @@ export const SetupPasswordPage = () => {
       setError('Domain name is required')
       return false
     }
+    if (!termsAccepted) {
+      setError('You must accept the Terms and Conditions to continue')
+      return false
+    }
     return true
   }
 
-  const validateStep2 = (): boolean => {
+  const validateStep3 = (): boolean => {
     if (!fullName.trim()) {
       setError('Please enter your full name')
       return false
@@ -181,11 +403,21 @@ export const SetupPasswordPage = () => {
       if (validateStep1()) {
         setActiveStep(1)
       }
+    } else if (activeStep === 1) {
+      // Discovery step - no validation required, can skip
+      setActiveStep(2)
     }
   }
 
+  const handleSkipDiscovery = () => {
+    setError('')
+    setActiveStep(2)
+  }
+
   const handleBack = () => {
-    setActiveStep(0)
+    if (activeStep > 0) {
+      setActiveStep(activeStep - 1)
+    }
     setError('')
   }
 
@@ -193,11 +425,17 @@ export const SetupPasswordPage = () => {
     e.preventDefault()
     setError('')
 
-    if (!validateStep2()) {
+    if (!validateStep3()) {
       return
     }
 
     setSubmitting(true)
+
+    // Determine the final discovery source value
+    const finalDiscoverySource =
+      discoverySource === 'Other'
+        ? discoverySourceOther.trim()
+        : discoverySource
 
     try {
       await setupService.completeSetup(
@@ -218,8 +456,11 @@ export const SetupPasswordPage = () => {
                 contactPhone: contactPhone.trim() || undefined,
               }
             : undefined,
+          discoverySource: finalDiscoverySource || undefined,
+          referralCodeUsed: referralCodeUsed.trim() || undefined,
+          passwordStrengthScore: passwordStrengthScore,
         },
-        isChiefAdmin ? logoFile || undefined : undefined
+        isChiefAdmin ? logoFile || undefined : undefined,
       )
 
       setSuccess(true)
@@ -235,7 +476,7 @@ export const SetupPasswordPage = () => {
       } else {
         setError(
           err.response?.data?.message ||
-            'Failed to complete setup. The token may be invalid or expired.'
+            'Failed to complete setup. The token may be invalid or expired.',
         )
       }
       setSubmitting(false)
@@ -513,10 +754,17 @@ export const SetupPasswordPage = () => {
                   <Typography
                     variant="body2"
                     color="text.secondary"
+                    sx={{ mb: 1 }}
+                  >
+                    Review and update the details you gave our sales team.
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
                     sx={{ mb: 2 }}
                   >
-                    Review and update the {typeLabel.toLowerCase()} details
-                    entered by your administrator.
+                    You are responsible for submitting accurate data relating to
+                    your product order.
                   </Typography>
                   <Divider />
                 </Box>
@@ -573,13 +821,23 @@ export const SetupPasswordPage = () => {
                   />
                 </Stack>
 
-                <TextField
-                  fullWidth
-                  label="Country"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  disabled={submitting}
-                />
+                <FormControl fullWidth disabled={submitting}>
+                  <InputLabel>Country</InputLabel>
+                  <Select
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    label="Country"
+                  >
+                    <MenuItem value="">
+                      <em>Select a country</em>
+                    </MenuItem>
+                    {COUNTRIES.map((c) => (
+                      <MenuItem key={c} value={c}>
+                        {c}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
 
                 <TextField
                   fullWidth
@@ -668,6 +926,41 @@ export const SetupPasswordPage = () => {
                   helperText={`Additional details about the ${typeLabel.toLowerCase()}`}
                 />
 
+                <Box sx={{ mt: 3 }}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={termsAccepted}
+                        onChange={(e) => setTermsAccepted(e.target.checked)}
+                        color="primary"
+                        disabled={submitting}
+                      />
+                    }
+                    label={
+                      <Typography variant="body2">
+                        I accept the{' '}
+                        <Link
+                          href="/terms"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          sx={{ fontWeight: 500 }}
+                        >
+                          Terms and Conditions
+                        </Link>{' '}
+                        and{' '}
+                        <Link
+                          href="/privacy"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          sx={{ fontWeight: 500 }}
+                        >
+                          Privacy Policy
+                        </Link>
+                      </Typography>
+                    }
+                  />
+                </Box>
+
                 <Box
                   sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}
                 >
@@ -677,15 +970,124 @@ export const SetupPasswordPage = () => {
                     endIcon={<NavigateNext />}
                     size="large"
                     sx={{ px: 4 }}
+                    disabled={!termsAccepted}
                   >
-                    Next: Personal Details
+                    Next: Discovery Information
                   </Button>
                 </Box>
               </Stack>
             )}
 
-            {/* Step 2: Personal Details and Password (or single step for regular members) */}
-            {(activeStep === 1 || !isChiefAdmin) && (
+            {/* Step 2: Discovery Information (for Chief Admin only) */}
+            {isChiefAdmin && activeStep === 1 && (
+              <Stack spacing={3}>
+                <Box>
+                  <Typography
+                    variant="h6"
+                    gutterBottom
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                  >
+                    <Info color="primary" />
+                    Discovery Information
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mb: 2 }}
+                  >
+                    Help us understand how you found us. This information is
+                    optional but helps us improve.
+                  </Typography>
+                  <Divider />
+                </Box>
+
+                <FormControl fullWidth>
+                  <InputLabel>How did you hear about us?</InputLabel>
+                  <Select
+                    value={discoverySource}
+                    label="How did you hear about us?"
+                    onChange={(e) => {
+                      setDiscoverySource(e.target.value)
+                      if (e.target.value !== 'Other') {
+                        setDiscoverySourceOther('')
+                      }
+                    }}
+                    disabled={submitting}
+                  >
+                    <MenuItem value="">
+                      <em>Select an option</em>
+                    </MenuItem>
+                    <MenuItem value="Facebook">Facebook</MenuItem>
+                    <MenuItem value="LinkedIn">LinkedIn</MenuItem>
+                    <MenuItem value="Google Search">Google Search</MenuItem>
+                    <MenuItem value="ChatGPT Recommendation">
+                      ChatGPT Recommendation
+                    </MenuItem>
+                    <MenuItem value="Other">Other</MenuItem>
+                  </Select>
+                </FormControl>
+
+                {discoverySource === 'Other' && (
+                  <TextField
+                    fullWidth
+                    label="Please specify"
+                    value={discoverySourceOther}
+                    onChange={(e) => setDiscoverySourceOther(e.target.value)}
+                    disabled={submitting}
+                    placeholder="How did you hear about us?"
+                    helperText="Please provide more details"
+                  />
+                )}
+
+                <TextField
+                  fullWidth
+                  label="Referral Code (Optional)"
+                  value={referralCodeUsed}
+                  onChange={(e) => setReferralCodeUsed(e.target.value)}
+                  disabled={submitting}
+                  placeholder="Enter referral code if you have one"
+                  helperText="If someone referred you, enter their referral code here"
+                />
+
+                <Box
+                  sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    mt: 2,
+                  }}
+                >
+                  <Button
+                    variant="outlined"
+                    onClick={handleBack}
+                    startIcon={<NavigateBefore />}
+                    size="large"
+                  >
+                    Back
+                  </Button>
+                  <Stack direction="row" spacing={2}>
+                    <Button
+                      variant="text"
+                      onClick={handleSkipDiscovery}
+                      size="large"
+                    >
+                      Skip
+                    </Button>
+                    <Button
+                      variant="contained"
+                      onClick={handleNext}
+                      endIcon={<NavigateNext />}
+                      size="large"
+                      sx={{ px: 4 }}
+                    >
+                      Next: Personal Details
+                    </Button>
+                  </Stack>
+                </Box>
+              </Stack>
+            )}
+
+            {/* Step 3: Personal Details and Password (or single step for regular members) */}
+            {(activeStep === 2 || !isChiefAdmin) && (
               <Stack spacing={3}>
                 <Box>
                   <Typography
@@ -753,7 +1155,6 @@ export const SetupPasswordPage = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   disabled={submitting}
-                  helperText="Minimum 8 characters"
                   inputProps={{ minLength: 8 }}
                   InputProps={{
                     startAdornment: (
@@ -775,6 +1176,14 @@ export const SetupPasswordPage = () => {
                   }}
                 />
 
+                {/* Password Strength Meter */}
+                <PasswordStrengthMeter
+                  password={password}
+                  minStrength={65}
+                  onValidationChange={setPasswordMeetsStrength}
+                  onScoreChange={setPasswordStrengthScore}
+                />
+
                 <TextField
                   fullWidth
                   required
@@ -784,6 +1193,14 @@ export const SetupPasswordPage = () => {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   disabled={submitting}
                   inputProps={{ minLength: 8 }}
+                  error={
+                    confirmPassword.length > 0 && password !== confirmPassword
+                  }
+                  helperText={
+                    confirmPassword.length > 0 && password !== confirmPassword
+                      ? 'Passwords do not match'
+                      : ''
+                  }
                   InputProps={{
                     startAdornment: (
                       <InputAdornment position="start">
@@ -814,7 +1231,12 @@ export const SetupPasswordPage = () => {
                     type="submit"
                     variant="contained"
                     size="large"
-                    disabled={submitting}
+                    disabled={
+                      submitting ||
+                      !passwordMeetsStrength ||
+                      password !== confirmPassword ||
+                      password.length === 0
+                    }
                     sx={{ px: 4 }}
                   >
                     {submitting ? (

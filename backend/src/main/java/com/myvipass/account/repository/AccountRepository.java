@@ -104,4 +104,22 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
         @Param("email") String email,
         Pageable pageable
     );
+
+    /**
+     * Finds account by referral code.
+     * Used during registration to identify the inviter.
+     * 
+     * @param referralCode The referral code to look up
+     * @return Optional containing account if found
+     */
+    Optional<Account> findByReferralCode(String referralCode);
+
+    /**
+     * Checks if a referral code already exists.
+     * Used when generating unique referral codes.
+     * 
+     * @param referralCode The referral code to check
+     * @return true if the referral code exists
+     */
+    boolean existsByReferralCode(String referralCode);
 }

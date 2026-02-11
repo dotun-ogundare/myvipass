@@ -11,6 +11,8 @@ import com.myvipass.common.exception.ValidationException;
 import com.myvipass.account.entity.Account;
 import com.myvipass.domain.entity.Domain;
 import com.myvipass.membership.dto.AddMemberWithSetupRequest;
+import com.myvipass.membership.dto.BulkAddMembersRequest;
+import com.myvipass.membership.dto.BulkAddMembersResponse;
 import com.myvipass.membership.entity.DomainMembership;
 import com.myvipass.membership.entity.DomainRole;
 import com.myvipass.membership.entity.DomainUserProfile;
@@ -36,6 +38,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -646,6 +649,194 @@ public class MembershipService {
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + savedMembership.getId()));
 
         return membershipMapper.toResponse(fullMembership);
+    }
+
+    /**
+     * Bulk add members.
+     * 
+     * <p>Creates accounts for emails if they don't exist, adds to domain with role, 
+     * and sends individual setup emails to each member.</p>
+     * <p>Used by DOMAIN_CHIEF_ADMIN to onboard multiple members at once.</p>
+     * 
+     * @param request bulk member details including list of emails and common role
+     * @return response with successful and failed additions
+     */
+    @Transactional
+    public BulkAddMembersResponse bulkAddMembersWithSetup(BulkAddMembersRequest request) {
+        log.info("Bulk adding members: emailCount={}, domainId={}, role={}", 
+                request.getEmails().size(), request.getDomainId(), request.getRole());
+
+        // Verify domain exists
+        Domain domain = domainRepository.findById(request.getDomainId())
+                .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + request.getDomainId()));
+
+        // Parse and validate role once for all members
+        Role memberRole;
+        try {
+            String roleStr = request.getRole().toUpperCase();
+            if (roleStr.startsWith("ROLE_")) {
+                roleStr = roleStr.substring(5);
+            }
+            if (!roleStr.startsWith("DOMAIN_")) {
+                roleStr = "DOMAIN_" + roleStr;
+            }
+            memberRole = Role.valueOf(roleStr);
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("Invalid role: " + request.getRole());
+        }
+
+        // Prepare role set
+        Set<Role> roles = new HashSet<>();
+        roles.add(Role.DOMAIN_USER);
+        if (memberRole != Role.DOMAIN_USER) {
+            roles.add(memberRole);
+        }
+        validateRoles(roles);
+
+        // Get current user who is adding these members
+        Long currentAccountId = com.myvipass.common.security.DomainContextHolder.getAccountId();
+        Account addedByAccount = accountRepository.findById(currentAccountId).orElse(null);
+
+        // Prepare role display string
+        String roleDisplay = memberRole.name()
+                .replace("ROLE_DOMAIN_", "")
+                .replace("DOMAIN_", "")
+                .replace("_", " ")
+                .toLowerCase();
+        roleDisplay = Character.toUpperCase(roleDisplay.charAt(0)) + roleDisplay.substring(1);
+
+        List<BulkAddMembersResponse.MemberResult> successful = new ArrayList<>();
+        List<BulkAddMembersResponse.MemberResult> failed = new ArrayList<>();
+
+        // Process each email
+        for (String email : request.getEmails()) {
+            String trimmedEmail = email.trim().toLowerCase();
+            
+            // Skip empty emails
+            if (trimmedEmail.isEmpty()) {
+                continue;
+            }
+
+            // Basic email validation
+            if (!trimmedEmail.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                failed.add(BulkAddMembersResponse.MemberResult.builder()
+                        .email(trimmedEmail)
+                        .error("Invalid email format")
+                        .build());
+                continue;
+            }
+
+            try {
+                // Check if account exists, create if not
+                Optional<Account> existingAccount = accountRepository.findByEmailIgnoreCase(trimmedEmail);
+                Account account;
+                boolean hasExistingPassword = false;
+
+                if (existingAccount.isPresent()) {
+                    account = existingAccount.get();
+                    hasExistingPassword = !account.getPasswordHash().equals("PENDING_SETUP");
+                    
+                    // Check if already a member of this domain
+                    if (membershipRepository.findByAccountIdAndDomainId(account.getId(), request.getDomainId()).isPresent()) {
+                        failed.add(BulkAddMembersResponse.MemberResult.builder()
+                                .email(trimmedEmail)
+                                .error("Already a member of this domain")
+                                .build());
+                        continue;
+                    }
+                } else {
+                    // Create new account with email as temporary name
+                    account = Account.builder()
+                            .email(trimmedEmail)
+                            .fullName(trimmedEmail) // User will set proper name during setup
+                            .passwordHash("PENDING_SETUP")
+                            .isLocked(false)
+                            .build();
+                    account = accountRepository.save(account);
+                }
+
+                // Create membership
+                DomainMembership membership = DomainMembership.builder()
+                        .account(account)
+                        .domain(domain)
+                        .membershipStatus(MembershipStatus.ACTIVE)
+                        .membershipPosition(request.getMembershipPosition())
+                        .membershipUnit(request.getMembershipUnit())
+                        .addedBy(addedByAccount)
+                        .build();
+                DomainMembership savedMembership = membershipRepository.save(membership);
+
+                // Create roles
+                Set<DomainRole> domainRoles = roles.stream()
+                        .map(role -> DomainRole.builder()
+                                .membership(savedMembership)
+                                .role(role)
+                                .build())
+                        .collect(Collectors.toSet());
+                roleRepository.saveAll(domainRoles);
+
+                // Send appropriate email
+                try {
+                    if (hasExistingPassword) {
+                        emailService.sendExistingMemberDomainNotification(
+                                account.getEmail(),
+                                account.getFullName(),
+                                domain.getName(),
+                                domain.getType() != null ? domain.getType().name() : "ORGANIZATION",
+                                roleDisplay
+                        );
+                    } else {
+                        String token = UUID.randomUUID().toString();
+                        LocalDateTime expiryDate = LocalDateTime.now().plusHours(tokenValidityHours);
+                        
+                        AccountSetupToken setupToken = AccountSetupToken.builder()
+                                .token(token)
+                                .email(account.getEmail())
+                                .domainId(domain.getId())
+                                .role(roles.isEmpty() ? null : roles.iterator().next().name())
+                                .expiryDate(expiryDate)
+                                .build();
+                        setupTokenRepository.save(setupToken);
+
+                        String setupUrl = setupBaseUrl + "?token=" + token;
+                        emailService.sendMemberAddedEmail(
+                                trimmedEmail,
+                                account.getFullName(),
+                                domain.getName(),
+                                domain.getType() != null ? domain.getType().name() : "ORGANIZATION",
+                                roleDisplay,
+                                setupUrl,
+                                tokenValidityHours
+                        );
+                    }
+                } catch (Exception e) {
+                    log.error("Failed to send email to: {}", trimmedEmail, e);
+                    // Don't fail - member was added successfully
+                }
+
+                successful.add(BulkAddMembersResponse.MemberResult.builder()
+                        .email(trimmedEmail)
+                        .membershipId(savedMembership.getId())
+                        .build());
+
+            } catch (Exception e) {
+                log.error("Failed to add member: {}", trimmedEmail, e);
+                failed.add(BulkAddMembersResponse.MemberResult.builder()
+                        .email(trimmedEmail)
+                        .error(e.getMessage())
+                        .build());
+            }
+        }
+
+        log.info("Bulk add completed: successful={}, failed={}", successful.size(), failed.size());
+
+        return BulkAddMembersResponse.builder()
+                .totalProcessed(successful.size() + failed.size())
+                .successCount(successful.size())
+                .failedCount(failed.size())
+                .successful(successful)
+                .failed(failed)
+                .build();
     }
 
     /**

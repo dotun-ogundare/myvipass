@@ -74,6 +74,28 @@ public class Account extends BaseEntity {
     private LocalDateTime lastLogin;
 
     /**
+     * Unique referral code for the referral program.
+     * Generated when the account subscribes to the referral program.
+     * This code is shared with potential invitees to track referrals.
+     */
+    @Column(name = "referral_code", unique = true, length = 50)
+    private String referralCode;
+
+    /**
+     * How the user discovered the platform (marketing analytics).
+     * E.g., Facebook, LinkedIn, Google Search, ChatGPT Recommendation, etc.
+     */
+    @Column(name = "discovery_source")
+    private String discoverySource;
+
+    /**
+     * Password strength score (0-100) as calculated by zxcvbn.
+     * Stored for analytics and security monitoring.
+     */
+    @Column(name = "password_strength_score")
+    private Integer passwordStrengthScore;
+
+    /**
      * Updates the last login timestamp to current time
      */
     public void recordLogin() {

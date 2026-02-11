@@ -79,6 +79,9 @@ public class DomainOnboardingService {
                 .info(request.getInfo())
                 .type(DomainType.valueOf(request.getType()))
                 .phone(request.getContactPhone())
+                .city(request.getCity())
+                .state(request.getState())
+                .country(request.getCountry())
                 .domainStatus(DomainStatus.ACTIVE) // Will be set to ACTIVE after chief admin completes setup
                 .build();
 

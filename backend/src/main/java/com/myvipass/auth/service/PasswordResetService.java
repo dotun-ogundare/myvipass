@@ -131,6 +131,12 @@ public class PasswordResetService {
 
         // Update password
         account.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        
+        // Update password strength score if provided
+        if (request.getPasswordStrengthScore() != null) {
+            account.setPasswordStrengthScore(request.getPasswordStrengthScore());
+        }
+        
         accountRepository.save(account);
 
         // Mark token as used

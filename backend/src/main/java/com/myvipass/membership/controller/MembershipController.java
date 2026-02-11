@@ -68,6 +68,35 @@ public class MembershipController {
     }
 
     /**
+     * Bulk add members with account creation and setup emails.
+     * 
+     * <p>DOMAIN_CHIEF_ADMIN, DOMAIN_ADMIN, or SUPER_ADMIN can bulk add members.
+     * Creates accounts for emails if they don't exist, adds to domain, 
+     * and sends individual setup emails to each new member.</p>
+     * 
+     * @param request bulk member details including list of emails and common role
+     * @return response with successful and failed additions
+     */
+    @RequiresDomainAdmin
+    @PostMapping("/bulk-add-with-setup")
+    public ResponseEntity<ApiResponse<BulkAddMembersResponse>> bulkAddMembersWithSetup(
+            @Valid @RequestBody BulkAddMembersRequest request) {
+        log.info("Bulk add members request: emailCount={}, domainId={}, role={}", 
+                request.getEmails().size(), request.getDomainId(), request.getRole());
+        
+        BulkAddMembersResponse response = membershipService.bulkAddMembersWithSetup(request);
+        
+        String message = String.format(
+                "Bulk add completed: %d successful, %d failed", 
+                response.getSuccessCount(), response.getFailedCount()
+        );
+        
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(message, response));
+    }
+
+    /**
      * Add a member to a domain.
      * 
      * <p>DOMAIN_CHIEF_ADMIN, DOMAIN_ADMIN, or SUPER_ADMIN can add members.</p>

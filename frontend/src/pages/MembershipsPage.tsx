@@ -4,6 +4,7 @@ import { useMembershipsByDomain } from '../hooks/useMemberships'
 import { useDomain } from '../hooks/useDomains'
 import { useAuth } from '../contexts/AuthContext'
 import { ModernLayout } from '../components/ModernLayout'
+import BulkAddMembersDialog from '../components/BulkAddMembersDialog'
 import { MembershipStatus } from '../types'
 import {
   formatRoles as formatRolesUtil,
@@ -44,6 +45,7 @@ import {
 import Grid from '@mui/material/Grid'
 import {
   Add,
+  GroupAdd,
   ArrowUpward,
   ArrowDownward,
   Edit,
@@ -117,10 +119,14 @@ export const MembershipsPage: React.FC = () => {
   // State for Add Member dialog
   const [addMemberDialogOpen, setAddMemberDialogOpen] = useState(false)
   const [addMemberLoading, setAddMemberLoading] = useState(false)
+
+  // State for Bulk Add Members dialog
+  const [bulkAddDialogOpen, setBulkAddDialogOpen] = useState(false)
+
   const [snackbarOpen, setSnackbarOpen] = useState(false)
   const [snackbarMessage, setSnackbarMessage] = useState('')
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
-    'success'
+    'success',
   )
 
   // Form state
@@ -193,7 +199,8 @@ export const MembershipsPage: React.FC = () => {
   const isMemberAdmin = (membership: any): boolean => {
     if (!membership.roles) return false
     return membership.roles.some(
-      (role: string) => role.includes('DOMAIN_ADMIN') && !role.includes('CHIEF')
+      (role: string) =>
+        role.includes('DOMAIN_ADMIN') && !role.includes('CHIEF'),
     )
   }
 
@@ -202,7 +209,7 @@ export const MembershipsPage: React.FC = () => {
     if (!membership.roles) return false
     return membership.roles.some(
       (role: string) =>
-        role.includes('DOMAIN_ADMIN') || role.includes('SECURITY')
+        role.includes('DOMAIN_ADMIN') || role.includes('SECURITY'),
     )
   }
 
@@ -233,7 +240,7 @@ export const MembershipsPage: React.FC = () => {
             : []
 
           const hasChiefAdminRole = memberRoles.some((role: string) =>
-            String(role).includes('CHIEF_ADMIN')
+            String(role).includes('CHIEF_ADMIN'),
           )
 
           if (hasChiefAdminRole) return false
@@ -306,7 +313,7 @@ export const MembershipsPage: React.FC = () => {
         roleValue = 'CHIEF_ADMIN'
       } else if (
         membership.roles.some(
-          (r: string) => r.includes('ADMIN') && !r.includes('CHIEF')
+          (r: string) => r.includes('ADMIN') && !r.includes('CHIEF'),
         )
       ) {
         roleValue = 'ADMIN'
@@ -341,13 +348,13 @@ export const MembershipsPage: React.FC = () => {
           currentRole = 'CHIEF_ADMIN'
         } else if (
           selectedMember.roles.some(
-            (r: string) => r.includes('ADMIN') && !r.includes('CHIEF')
+            (r: string) => r.includes('ADMIN') && !r.includes('CHIEF'),
           )
         ) {
           currentRole = 'ADMIN'
         } else if (
           selectedMember.roles.some((r: string) =>
-            r.includes('SECURITY_CONTROL')
+            r.includes('SECURITY_CONTROL'),
           )
         ) {
           currentRole = 'SECURITY_CONTROL'
@@ -381,7 +388,7 @@ export const MembershipsPage: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update member'
+        error.response?.data?.message || 'Failed to update member',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -415,7 +422,7 @@ export const MembershipsPage: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to update member status'
+        error.response?.data?.message || 'Failed to update member status',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -441,7 +448,7 @@ export const MembershipsPage: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to remove member'
+        error.response?.data?.message || 'Failed to remove member',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -492,7 +499,7 @@ export const MembershipsPage: React.FC = () => {
       })
 
       setSnackbarMessage(
-        'Member added successfully! They will receive an email to set up their account.'
+        'Member added successfully! They will receive an email to set up their account.',
       )
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
@@ -508,7 +515,7 @@ export const MembershipsPage: React.FC = () => {
       refetchMembers()
     } catch (error: any) {
       setSnackbarMessage(
-        error.response?.data?.message || 'Failed to add member'
+        error.response?.data?.message || 'Failed to add member',
       )
       setSnackbarSeverity('error')
       setSnackbarOpen(true)
@@ -534,15 +541,26 @@ export const MembershipsPage: React.FC = () => {
               <Typography variant="h6" component="h2">
                 Members
               </Typography>
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<Add />}
-                onClick={() => setAddMemberDialogOpen(true)}
-                disabled={isDomainSuspended}
-              >
-                Add Member
-              </Button>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  startIcon={<GroupAdd />}
+                  onClick={() => setBulkAddDialogOpen(true)}
+                  disabled={isDomainSuspended}
+                >
+                  Add Multiple
+                </Button>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  startIcon={<Add />}
+                  onClick={() => setAddMemberDialogOpen(true)}
+                  disabled={isDomainSuspended}
+                >
+                  Add Member
+                </Button>
+              </Box>
             </Box>
 
             {membersLoading && (
@@ -953,7 +971,7 @@ export const MembershipsPage: React.FC = () => {
                     <MenuItem key={option.value} value={option.value}>
                       {option.label}
                     </MenuItem>
-                  )
+                  ),
                 )}
               </Select>
               <FormHelperText>
@@ -998,6 +1016,22 @@ export const MembershipsPage: React.FC = () => {
           </DialogActions>
         </Dialog>
 
+        {/* Bulk Add Members Dialog */}
+        <BulkAddMembersDialog
+          open={bulkAddDialogOpen}
+          onClose={() => setBulkAddDialogOpen(false)}
+          domainId={domainId!}
+          domainName={domain?.name || activeDomain?.domainName || ''}
+          domainType={domain?.type}
+          isDomainChiefAdmin={isDomainChiefAdmin}
+          onSuccess={() => {
+            refetchMembers()
+            setSnackbarMessage('Members added successfully!')
+            setSnackbarSeverity('success')
+            setSnackbarOpen(true)
+          }}
+        />
+
         {/* View Member Dialog */}
         <Dialog
           open={viewMemberDialogOpen}
@@ -1034,7 +1068,7 @@ export const MembershipsPage: React.FC = () => {
                     label={selectedMember?.status}
                     size="small"
                     color={getStatusBadgeColor(
-                      selectedMember?.status || MembershipStatus.ACTIVE
+                      selectedMember?.status || MembershipStatus.ACTIVE,
                     )}
                   />
                 </Box>

@@ -15,30 +15,15 @@ import {
   InputAdornment,
   IconButton,
   CircularProgress,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
 } from '@mui/material'
 import {
   Visibility,
   VisibilityOff,
   Lock,
   CheckCircleOutline,
-  CheckCircle,
-  Cancel,
 } from '@mui/icons-material'
 import { apiClient } from '../lib/axios'
-
-// Password validation helpers
-const validatePassword = (password: string) => {
-  return {
-    length: password.length >= 8,
-    uppercase: /[A-Z]/.test(password),
-    lowercase: /[a-z]/.test(password),
-    number: /\d/.test(password),
-  }
-}
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter'
 
 export function ResetPasswordPage() {
   const navigate = useNavigate()
@@ -52,12 +37,8 @@ export function ResetPasswordPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const [passwordValidation, setPasswordValidation] = useState({
-    length: false,
-    uppercase: false,
-    lowercase: false,
-    number: false,
-  })
+  const [passwordMeetsStrength, setPasswordMeetsStrength] = useState(false)
+  const [passwordStrengthScore, setPasswordStrengthScore] = useState<number>(0)
 
   useEffect(() => {
     if (!token) {
@@ -65,23 +46,13 @@ export function ResetPasswordPage() {
     }
   }, [token])
 
-  useEffect(() => {
-    setPasswordValidation(validatePassword(newPassword))
-  }, [newPassword])
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
 
     // Validation
-    const validation = validatePassword(newPassword)
-    if (
-      !validation.length ||
-      !validation.uppercase ||
-      !validation.lowercase ||
-      !validation.number
-    ) {
-      setError('Please meet all password requirements')
+    if (!passwordMeetsStrength) {
+      setError('Password does not meet strength requirements')
       return
     }
 
@@ -102,6 +73,7 @@ export function ResetPasswordPage() {
         token,
         newPassword,
         confirmPassword,
+        passwordStrengthScore,
       })
 
       setSuccess(true)
@@ -113,7 +85,7 @@ export function ResetPasswordPage() {
       console.error('Password reset error:', err)
       setError(
         err.response?.data?.message ||
-          'Failed to reset password. The link may be expired.'
+          'Failed to reset password. The link may be expired.',
       )
     } finally {
       setIsLoading(false)
@@ -218,72 +190,13 @@ export function ResetPasswordPage() {
                     }}
                   />
 
-                  {/* Password Requirements */}
-                  {newPassword && (
-                    <Box sx={{ mt: 1, mb: 1 }}>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ mb: 1, display: 'block' }}
-                      >
-                        Password must contain:
-                      </Typography>
-                      <List dense sx={{ py: 0 }}>
-                        <ListItem sx={{ py: 0.5, px: 0 }}>
-                          <ListItemIcon sx={{ minWidth: 32 }}>
-                            {passwordValidation.length ? (
-                              <CheckCircle color="success" fontSize="small" />
-                            ) : (
-                              <Cancel color="error" fontSize="small" />
-                            )}
-                          </ListItemIcon>
-                          <ListItemText
-                            primary="At least 8 characters"
-                            primaryTypographyProps={{ variant: 'caption' }}
-                          />
-                        </ListItem>
-                        <ListItem sx={{ py: 0.5, px: 0 }}>
-                          <ListItemIcon sx={{ minWidth: 32 }}>
-                            {passwordValidation.uppercase ? (
-                              <CheckCircle color="success" fontSize="small" />
-                            ) : (
-                              <Cancel color="error" fontSize="small" />
-                            )}
-                          </ListItemIcon>
-                          <ListItemText
-                            primary="One uppercase letter"
-                            primaryTypographyProps={{ variant: 'caption' }}
-                          />
-                        </ListItem>
-                        <ListItem sx={{ py: 0.5, px: 0 }}>
-                          <ListItemIcon sx={{ minWidth: 32 }}>
-                            {passwordValidation.lowercase ? (
-                              <CheckCircle color="success" fontSize="small" />
-                            ) : (
-                              <Cancel color="error" fontSize="small" />
-                            )}
-                          </ListItemIcon>
-                          <ListItemText
-                            primary="One lowercase letter"
-                            primaryTypographyProps={{ variant: 'caption' }}
-                          />
-                        </ListItem>
-                        <ListItem sx={{ py: 0.5, px: 0 }}>
-                          <ListItemIcon sx={{ minWidth: 32 }}>
-                            {passwordValidation.number ? (
-                              <CheckCircle color="success" fontSize="small" />
-                            ) : (
-                              <Cancel color="error" fontSize="small" />
-                            )}
-                          </ListItemIcon>
-                          <ListItemText
-                            primary="One number"
-                            primaryTypographyProps={{ variant: 'caption' }}
-                          />
-                        </ListItem>
-                      </List>
-                    </Box>
-                  )}
+                  {/* Password Strength Meter */}
+                  <PasswordStrengthMeter
+                    password={newPassword}
+                    minStrength={65}
+                    onValidationChange={setPasswordMeetsStrength}
+                    onScoreChange={setPasswordStrengthScore}
+                  />
 
                   <TextField
                     fullWidth
@@ -293,6 +206,16 @@ export function ResetPasswordPage() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     disabled={isLoading}
                     required
+                    error={
+                      confirmPassword.length > 0 &&
+                      newPassword !== confirmPassword
+                    }
+                    helperText={
+                      confirmPassword.length > 0 &&
+                      newPassword !== confirmPassword
+                        ? 'Passwords do not match'
+                        : ''
+                    }
                     InputProps={{
                       startAdornment: (
                         <InputAdornment position="start">
@@ -324,7 +247,13 @@ export function ResetPasswordPage() {
                     variant="contained"
                     size="large"
                     fullWidth
-                    disabled={isLoading || !newPassword || !confirmPassword}
+                    disabled={
+                      isLoading ||
+                      !newPassword ||
+                      !confirmPassword ||
+                      !passwordMeetsStrength ||
+                      newPassword !== confirmPassword
+                    }
                     sx={{
                       mt: 1,
                       py: 1.5,
