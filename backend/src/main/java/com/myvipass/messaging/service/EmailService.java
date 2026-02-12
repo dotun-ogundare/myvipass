@@ -25,6 +25,72 @@ public class EmailService {
     }
 
     /**
+     * Formats the identity means message for email notifications.
+     * 
+     * <p>Handles different identity means formats:</p>
+     * <ul>
+     *   <li>"National Identity Card" → "Please bring your National Identity Card for identification"</li>
+     *   <li>"International Passport" → "Please bring your International Passport for identification"</li>
+     *   <li>"ID from other Organization: XYZ Corp" → "Please bring your ID from XYZ Corp for identification"</li>
+     *   <li>"Other: Driver's License" → "Please bring Driver's License for identification"</li>
+     * </ul>
+     * 
+     * @param identityMeans The raw identity means string from the appointment
+     * @return Formatted HTML list item for the email, or empty string if null
+     */
+    private String formatIdentityMeansMessage(String identityMeans) {
+        if (identityMeans == null || identityMeans.isBlank()) {
+            return "";
+        }
+        
+        String message;
+        
+        if (identityMeans.startsWith("ID from other Organization:")) {
+            // Extract the organization name after the prefix
+            String orgName = identityMeans.substring("ID from other Organization:".length()).trim();
+            if (orgName.isEmpty()) {
+                message = "Please bring your ID from another organization for identification";
+            } else {
+                message = String.format("Please bring your ID from %s for identification", orgName);
+            }
+        } else if (identityMeans.startsWith("Other:")) {
+            // Extract the custom means after the prefix
+            String customMeans = identityMeans.substring("Other:".length()).trim();
+            if (customMeans.isEmpty()) {
+                message = "Please bring your identification document";
+            } else {
+                message = String.format("Please bring %s for identification", customMeans);
+            }
+        } else {
+            // Standard identity means (National Identity Card, International Passport, etc.)
+            message = String.format("Please bring your %s for identification", identityMeans);
+        }
+        
+        return String.format("<li>%s</li>", message);
+    }
+
+    /**
+     * Formats the purpose of visit for display in emails.
+     * 
+     * <p>Strips the "Other:" prefix when present to show only the custom purpose text.</p>
+     * 
+     * @param purpose The raw purpose string from the appointment
+     * @return Cleaned purpose string without "Other:" prefix, or original if not applicable
+     */
+    private String formatPurpose(String purpose) {
+        if (purpose == null || purpose.isBlank()) {
+            return null;
+        }
+        
+        if (purpose.startsWith("Other:")) {
+            String customPurpose = purpose.substring("Other:".length()).trim();
+            return customPurpose.isEmpty() ? null : customPurpose;
+        }
+        
+        return purpose;
+    }
+
+    /**
      * Send HTML email.
      */
     @Async
@@ -1123,13 +1189,12 @@ public class EmailService {
             appointmentStart.toLocalDate().toString(),
             appointmentStart.toLocalTime() + " - " + appointmentEnd.toLocalTime(),
             purpose != null ? 
-                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", purpose) : "",
+                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", formatPurpose(purpose)) : "",
             visitorNote != null ? 
                 String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Note:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", visitorNote) : "",
             Boolean.TRUE.equals(useSmsCode) ? 
                 String.format("<table width=\"100%%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color: #eff6ff; border-radius: 6px; margin: 20px 0;\"><tr><td style=\"padding: 20px; text-align: center;\"><p style=\"color: #666666; font-size: 14px; margin: 0 0 10px 0;\">Alternative Access Code (SMS)</p><h2 style=\"color: #2563eb; margin: 0; font-size: 32px; letter-spacing: 8px; font-family: monospace;\">%s</h2></td></tr></table>", smsCode) : "",
-            identityMeans != null ? 
-                String.format("<li>Please bring your %s for identification</li>", identityMeans) : "",
+            formatIdentityMeansMessage(identityMeans),
             hostName
         );
 
@@ -1301,13 +1366,12 @@ public class EmailService {
             appointment.getAppointmentStart().toLocalDate().toString(),
             appointment.getAppointmentStart().toLocalTime() + " - " + appointment.getAppointmentEnd().toLocalTime(),
             appointment.getPurpose() != null ? 
-                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", appointment.getPurpose()) : "",
+                String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", formatPurpose(appointment.getPurpose())) : "",
             appointment.getVisitorNote() != null ? 
                 String.format("<tr><td style=\"color: #666666; font-size: 14px; padding: 5px 0;\"><strong>Note:</strong></td><td style=\"color: #333333; font-size: 14px; padding: 5px 0;\">%s</td></tr>", appointment.getVisitorNote()) : "",
             appointment.getUseSmsCode() ? 
                 String.format("<table width=\"100%%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background-color: #eff6ff; border-radius: 6px; margin: 20px 0;\"><tr><td style=\"padding: 20px; text-align: center;\"><p style=\"color: #666666; font-size: 14px; margin: 0 0 10px 0;\">Alternative Access Code (SMS)</p><h2 style=\"color: #2563eb; margin: 0; font-size: 32px; letter-spacing: 8px; font-family: monospace;\">%s</h2></td></tr></table>", appointment.getSmsCode()) : "",
-            appointment.getIdentityMeans() != null ? 
-                String.format("<li>Please bring your %s for identification</li>", appointment.getIdentityMeans()) : "",
+            formatIdentityMeansMessage(appointment.getIdentityMeans()),
             hostName
         );
 
@@ -1484,7 +1548,7 @@ public class EmailService {
             newStart.toLocalDate().toString(),
             newStart.toLocalTime() + " - " + newEnd.toLocalTime(),
             purpose != null ? 
-                String.format("<tr><td style=\"color: #065f46; font-size: 16px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #064e3b; font-size: 16px; padding: 5px 0;\">%s</td></tr>", purpose) : "",
+                String.format("<tr><td style=\"color: #065f46; font-size: 16px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #064e3b; font-size: 16px; padding: 5px 0;\">%s</td></tr>", formatPurpose(purpose)) : "",
             hostName
         );
 
@@ -1633,7 +1697,7 @@ public class EmailService {
             appointmentStart.toLocalDate().toString(),
             appointmentStart.toLocalTime() + " - " + appointmentEnd.toLocalTime(),
             purpose != null ? 
-                String.format("<tr><td style=\"color: #6b7280; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #4b5563; font-size: 14px; padding: 5px 0;\">%s</td></tr>", purpose) : "",
+                String.format("<tr><td style=\"color: #6b7280; font-size: 14px; padding: 5px 0;\"><strong>Purpose:</strong></td><td style=\"color: #4b5563; font-size: 14px; padding: 5px 0;\">%s</td></tr>", formatPurpose(purpose)) : "",
             hostName
         );
 

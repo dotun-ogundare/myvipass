@@ -234,4 +234,49 @@ Columns:
 
 ---
 
+## contact
+
+Represents cross-domain contacts owned by accounts. Unlike most entities in this system,
+contacts are NOT domain-scoped. They belong to accounts (users) and follow them across
+all domains they participate in.
+
+Columns:
+
+- id: Primary key.
+- contact_name: Contact's full name (from visitor name in appointment).
+- email: Contact's email address (optional).
+- gender: Gender information if provided.
+- phone: Contact's phone number (optional).
+- created_at: Timestamp of creation.
+- updated_at: Timestamp of last update.
+
+Uniqueness Rules:
+
+- Email + Phone pair: When both exist, the combination must be unique.
+- Email only: When phone is NULL, email must be unique among contacts without phone.
+- Phone only: When email is NULL, phone must be unique among contacts without email.
+
+---
+
+## account_contact
+
+Join table establishing many-to-many relationship between accounts and contacts.
+Multiple accounts can share the same contact, and an account can have multiple contacts.
+Nicknames are relationship-specific - different accounts can have different nicknames
+for the same contact.
+
+Columns:
+
+- id: Primary key.
+- account_id: Reference to the account owning the contact relationship.
+- contact_id: Reference to the contact.
+- nickname: User-defined nickname for this contact (optional, relationship-specific).
+- created_at: Timestamp when the relationship was created.
+
+Constraints:
+
+- Unique combination of account_id and contact_id.
+
+---
+
 End of Database Schema Document.

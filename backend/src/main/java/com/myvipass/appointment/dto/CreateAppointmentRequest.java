@@ -79,4 +79,8 @@ public class CreateAppointmentRequest {
     
     // Save visitor for future use
     private Boolean saveVisitor = true;
+    
+    // Nickname/casual name for the visitor (saved in account_contact relationship)
+    @Size(max = 255, message = "Visitor nickname cannot exceed 255 characters")
+    private String visitorNickname;
 }

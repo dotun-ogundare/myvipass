@@ -124,6 +124,7 @@ export default function CreateAppointmentDialog({
 
   const [useSmsCode, setUseSmsCode] = useState(!!editingAppointment?.smsCode)
   const [saveVisitor, setSaveVisitor] = useState(false)
+  const [visitorNickname, setVisitorNickname] = useState('')
 
   const handleClose = () => {
     if (!loading) {
@@ -193,6 +194,7 @@ export default function CreateAppointmentDialog({
     setVehicleDescription(editingAppointment?.vehicleDescription || '')
     setUseSmsCode(!!editingAppointment?.smsCode)
     setSaveVisitor(false)
+    setVisitorNickname('')
     setError(null)
     setSuccess(false)
   }
@@ -287,6 +289,7 @@ export default function CreateAppointmentDialog({
         vehicleDescription: vehicleDescription.trim() || undefined,
         useSmsCode,
         saveVisitor,
+        visitorNickname: visitorNickname.trim() || undefined,
       }
 
       if (editingAppointment) {
@@ -516,9 +519,11 @@ export default function CreateAppointmentDialog({
                     fullWidth
                     required
                     label="Visitor Name"
+                    placeholder="First Name, Middle Name, Last Name"
                     value={visitorName}
                     onChange={(e) => setVisitorName(e.target.value)}
                     disabled={loading || !!editingAppointment}
+                    helperText="Legal name for identification"
                     sx={{
                       '& .MuiOutlinedInput-root': {
                         borderRadius: 2,
@@ -719,6 +724,24 @@ export default function CreateAppointmentDialog({
                     </FormHelperText>
                   </FormControl>
                 </Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                  <TextField
+                    fullWidth
+                    multiline
+                    rows={2}
+                    label="Note for Visitor"
+                    value={visitorNote}
+                    onChange={(e) => setVisitorNote(e.target.value)}
+                    disabled={loading}
+                    placeholder="Instructions or information for the visitor..."
+                    sx={{
+                      '& .MuiOutlinedInput-root': {
+                        borderRadius: 2,
+                        bgcolor: alpha(theme.palette.background.default, 0.5),
+                      },
+                    }}
+                  />
+                </Grid>
                 <Collapse
                   in={purposeType === 'OTHER'}
                   timeout="auto"
@@ -759,24 +782,6 @@ export default function CreateAppointmentDialog({
                     </Grid>
                   </Grid>
                 </Collapse>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    rows={2}
-                    label="Note for Visitor"
-                    value={visitorNote}
-                    onChange={(e) => setVisitorNote(e.target.value)}
-                    disabled={loading}
-                    placeholder="Instructions or information for the visitor..."
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: 2,
-                        bgcolor: alpha(theme.palette.background.default, 0.5),
-                      },
-                    }}
-                  />
-                </Grid>
               </Grid>
             </CardContent>
           </Card>
@@ -1312,9 +1317,33 @@ export default function CreateAppointmentDialog({
                           variant="caption"
                           color="success.main"
                           fontWeight={500}
+                          sx={{ display: 'block', mb: 1.5 }}
                         >
                           Visitor information will be saved in your contacts
                         </Typography>
+                        <TextField
+                          fullWidth
+                          size="small"
+                          label="Nickname / Casual Name"
+                          placeholder="e.g., Johnny, Dr. Smith, Aunt Mary"
+                          value={visitorNickname}
+                          onChange={(e) => setVisitorNickname(e.target.value)}
+                          disabled={loading}
+                          helperText="Optional - a friendly name to identify this contact"
+                          sx={{
+                            '& .MuiOutlinedInput-root': {
+                              borderRadius: 1.5,
+                              bgcolor: alpha(
+                                theme.palette.background.paper,
+                                0.8,
+                              ),
+                            },
+                            '& .MuiFormHelperText-root': {
+                              color: 'text.secondary',
+                              fontSize: '0.7rem',
+                            },
+                          }}
+                        />
                       </Box>
                     </Collapse>
                   </Paper>

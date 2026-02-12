@@ -412,6 +412,8 @@ export interface CreateAppointmentRequest {
   useSmsCode?: boolean
   // Save visitor for future use
   saveVisitor?: boolean
+  // Nickname/casual name for the visitor (saved in account_contact relationship)
+  visitorNickname?: string
 }
 
 export interface UpdateAppointmentRequest {

@@ -17,6 +17,7 @@ import com.myvipass.common.exception.ResourceNotFoundException;
 import com.myvipass.common.exception.ValidationException;
 import com.myvipass.common.security.DomainContextHolder;
 import com.myvipass.common.service.QrCodeService;
+import com.myvipass.contact.service.ContactService;
 import com.myvipass.membership.entity.DomainMembership;
 import com.myvipass.membership.repository.DomainMembershipRepository;
 import com.myvipass.messaging.service.EmailService;
@@ -51,6 +52,7 @@ public class AppointmentService {
     private final QrCodeService qrCodeService;
     private final EmailService emailService;
     private final AppointmentMapper appointmentMapper;
+    private final ContactService contactService;
 
     /**
      * Creates a new appointment.
@@ -124,6 +126,24 @@ public class AppointmentService {
 
         // Log event
         logAppointmentEvent(savedAppointment, AppointmentEventType.CREATED, host, "Appointment created");
+
+        // Save visitor as contact if requested
+        if (Boolean.TRUE.equals(request.getSaveVisitor())) {
+            try {
+                contactService.findOrCreateAndLinkContact(
+                    host.getAccount(),
+                    request.getVisitorName(),
+                    request.getVisitorEmail(),
+                    request.getVisitorPhone(),
+                    request.getVisitorGender(),
+                    request.getVisitorNickname()
+                );
+                log.info("Visitor saved as contact for account {}", host.getAccount().getId());
+            } catch (Exception e) {
+                // Don't fail appointment creation if contact save fails
+                log.warn("Failed to save visitor as contact: {}", e.getMessage());
+            }
+        }
 
         // Send email notification to visitor
         sendVisitorNotification(savedAppointment);
