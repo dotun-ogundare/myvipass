@@ -138,7 +138,6 @@ export const MembershipsPage: React.FC = () => {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
-    phone: '',
     role: 'DOMAIN_USER',
     membershipUnit: '',
     membershipPosition: '',
@@ -549,7 +548,6 @@ export const MembershipsPage: React.FC = () => {
       await membershipService.addMemberWithSetup({
         fullName: formData.fullName,
         email: formData.email,
-        phone: formData.phone || undefined,
         domainId: domainId!,
         role: formData.role,
         membershipUnit: formData.membershipUnit || undefined,
@@ -565,7 +563,6 @@ export const MembershipsPage: React.FC = () => {
       setFormData({
         fullName: '',
         email: '',
-        phone: '',
         role: 'DOMAIN_USER',
         membershipUnit: '',
         membershipPosition: '',
@@ -1057,14 +1054,6 @@ export const MembershipsPage: React.FC = () => {
               helperText={formErrors.email}
               margin="normal"
               required
-            />
-
-            <TextField
-              fullWidth
-              label="Phone Number (Optional)"
-              value={formData.phone}
-              onChange={(e) => handleInputChange('phone', e.target.value)}
-              margin="normal"
             />
 
             <FormControl fullWidth margin="normal">
