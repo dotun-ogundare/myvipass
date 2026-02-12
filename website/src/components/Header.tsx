@@ -114,35 +114,17 @@ export default function Header() {
         display: 'flex',
         alignItems: 'center',
         textDecoration: 'none',
-        gap: 1,
       }}
     >
       <Box
+        component="img"
+        src="/myvipass_logo.png"
+        alt="myVipass"
         sx={{
-          width: 36,
-          height: 36,
-          borderRadius: 2,
-          background: 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          fontWeight: 800,
-          fontSize: '1rem',
+          height: 64,
+          width: 'auto',
         }}
-      >
-        V
-      </Box>
-      <Typography
-        variant="h6"
-        sx={{
-          fontWeight: 700,
-          color: 'secondary.main',
-          letterSpacing: '-0.02em',
-        }}
-      >
-        myVipass
-      </Typography>
+      />
     </Box>
   )
 

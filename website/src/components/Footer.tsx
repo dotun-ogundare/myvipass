@@ -75,39 +75,19 @@ export default function Footer() {
               {/* Logo */}
               <Box
                 sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
                   mb: 3,
                 }}
               >
                 <Box
+                  component="img"
+                  src="/myvipass_logo.png"
+                  alt="myVipass"
                   sx={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 2,
-                    background:
-                      'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'white',
-                    fontWeight: 800,
-                    fontSize: '1rem',
+                    height: 64,
+                    width: 'auto',
+                    filter: 'brightness(0) invert(1)',
                   }}
-                >
-                  V
-                </Box>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                    color: 'white',
-                    letterSpacing: '-0.02em',
-                  }}
-                >
-                  myVipass
-                </Typography>
+                />
               </Box>
 
               {/* Legal links */}
