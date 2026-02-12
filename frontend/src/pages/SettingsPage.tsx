@@ -393,6 +393,8 @@ export const SettingsPage: React.FC = () => {
                     name="phone"
                     value={accountFormData.phone}
                     onChange={handleAccountChange}
+                    placeholder="+1234567890"
+                    helperText="Enter with country code (e.g., +1 for US, +44 for UK)"
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
@@ -691,6 +693,8 @@ export const SettingsPage: React.FC = () => {
                     value={domainFormData.contactPhone}
                     onChange={handleDomainChange}
                     disabled={!canEditDomainSettings}
+                    placeholder="+1234567890"
+                    helperText="Enter with country code (e.g., +1 for US, +44 for UK)"
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>

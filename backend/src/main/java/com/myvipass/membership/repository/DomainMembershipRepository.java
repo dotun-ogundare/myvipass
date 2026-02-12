@@ -1,5 +1,6 @@
 package com.myvipass.membership.repository;
 
+import com.myvipass.common.enums.DomainType;
 import com.myvipass.common.enums.MembershipStatus;
 import com.myvipass.membership.entity.DomainMembership;
 import org.springframework.data.domain.Page;
@@ -183,4 +184,47 @@ public interface DomainMembershipRepository extends JpaRepository<DomainMembersh
         @Param("email") String email, 
         @Param("domainId") Long domainId
     );
+
+    /**
+     * Checks if an account belongs to any domain of a specific type.
+     * Used to enforce GLOBAL domain restrictions (super admins can only exist in one domain).
+     * 
+     * @param accountId Account ID
+     * @param domainType Domain type to check (e.g., GLOBAL)
+     * @return true if membership exists in any domain of that type
+     */
+    @Query("SELECT COUNT(m) > 0 FROM DomainMembership m " +
+           "WHERE m.account.id = :accountId AND m.domain.type = :domainType")
+    boolean existsByAccountIdAndDomainType(
+        @Param("accountId") Long accountId, 
+        @Param("domainType") DomainType domainType
+    );
+
+    /**
+     * Checks if an email corresponds to an account that belongs to any domain of a specific type.
+     * Used to enforce GLOBAL domain restrictions during onboarding.
+     * 
+     * @param email Account email (case-insensitive)
+     * @param domainType Domain type to check (e.g., GLOBAL)
+     * @return true if account exists and has membership in a domain of that type
+     */
+    @Query("SELECT COUNT(m) > 0 FROM DomainMembership m " +
+           "JOIN m.account a " +
+           "WHERE LOWER(a.email) = LOWER(:email) AND m.domain.type = :domainType")
+    boolean existsByAccountEmailAndDomainType(
+        @Param("email") String email, 
+        @Param("domainType") DomainType domainType
+    );
+
+    /**
+     * Checks if an account belongs to any domain (has any membership).
+     * Used to validate that GLOBAL domain accounts cannot be created for existing users.
+     * 
+     * @param email Account email (case-insensitive)
+     * @return true if account exists and has any membership
+     */
+    @Query("SELECT COUNT(m) > 0 FROM DomainMembership m " +
+           "JOIN m.account a " +
+           "WHERE LOWER(a.email) = LOWER(:email)")
+    boolean existsAnyMembershipByAccountEmail(@Param("email") String email);
 }

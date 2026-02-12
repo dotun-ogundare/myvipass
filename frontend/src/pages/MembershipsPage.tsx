@@ -25,6 +25,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TablePagination,
   Paper,
   Chip,
   Select,
@@ -41,6 +42,7 @@ import {
   IconButton,
   Tooltip,
   Avatar,
+  InputAdornment,
 } from '@mui/material'
 import Grid from '@mui/material/Grid'
 import {
@@ -57,6 +59,7 @@ import {
   Email,
   Business,
   Info,
+  Search,
 } from '@mui/icons-material'
 
 export const MembershipsPage: React.FC = () => {
@@ -69,7 +72,9 @@ export const MembershipsPage: React.FC = () => {
     : activeDomain?.domainId
 
   const [page, setPage] = useState(0)
-  const size = 20
+  const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [searchQuery, setSearchQuery] = useState('')
+  const size = 100 // Fetch more to allow client-side filtering and pagination
 
   // Check if user is chief admin (vs regular admin)
   const checkRole = (roleToCheck: string): boolean => {
@@ -92,7 +97,7 @@ export const MembershipsPage: React.FC = () => {
     isLoading: membersLoading,
     error: membersError,
     refetch: refetchMembers,
-  } = useMembershipsByDomain(domainId || 0, page, size)
+  } = useMembershipsByDomain(domainId || 0, 0, size) // Always fetch from page 0 for client-side pagination
 
   const domain = domainData?.data
 
@@ -195,6 +200,15 @@ export const MembershipsPage: React.FC = () => {
     return `${day}-${month}-${year}`
   }
 
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toLocaleString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+  }
+
   // Helper to check if a member is a domain admin (for restricting actions)
   const isMemberAdmin = (membership: any): boolean => {
     if (!membership.roles) return false
@@ -253,8 +267,26 @@ export const MembershipsPage: React.FC = () => {
       }
     }) || []
 
+  // Filter by search query
+  const searchedMembers = allMembers.filter((membership: any) => {
+    if (!searchQuery.trim()) return true
+    const query = searchQuery.toLowerCase()
+    const name = (membership.accountFullName || '').toLowerCase()
+    const email = (membership.accountEmail || '').toLowerCase()
+    const unit = (membership.membershipUnit || '').toLowerCase()
+    const position = (membership.membershipPosition || '').toLowerCase()
+    const roles = formatRoles(membership.roles).toLowerCase()
+    return (
+      name.includes(query) ||
+      email.includes(query) ||
+      unit.includes(query) ||
+      position.includes(query) ||
+      roles.includes(query)
+    )
+  })
+
   // Sort members
-  const filteredMembers = [...allMembers].sort((a: any, b: any) => {
+  const sortedMembers = [...searchedMembers].sort((a: any, b: any) => {
     let aValue: any = a[sortBy]
     let bValue: any = b[sortBy]
 
@@ -262,6 +294,12 @@ export const MembershipsPage: React.FC = () => {
     if (sortBy === 'roles') {
       aValue = formatRoles(a.roles)
       bValue = formatRoles(b.roles)
+    }
+
+    // Handle date sorting
+    if (sortBy === 'createdAt') {
+      aValue = aValue ? new Date(aValue).getTime() : 0
+      bValue = bValue ? new Date(bValue).getTime() : 0
     }
 
     if (aValue === null || aValue === undefined) return 1
@@ -278,6 +316,26 @@ export const MembershipsPage: React.FC = () => {
 
     return sortOrder === 'asc' ? comparison : -comparison
   })
+
+  // Apply client-side pagination
+  const paginatedMembers = sortedMembers.slice(
+    page * rowsPerPage,
+    page * rowsPerPage + rowsPerPage,
+  )
+
+  // For backward compatibility, keep filteredMembers pointing to paginated results
+  const filteredMembers = paginatedMembers
+
+  const handleChangePage = (_event: unknown, newPage: number) => {
+    setPage(newPage)
+  }
+
+  const handleChangeRowsPerPage = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    setRowsPerPage(parseInt(event.target.value, 10))
+    setPage(0)
+  }
 
   const handleSort = (column: string) => {
     if (sortBy === column) {
@@ -441,7 +499,7 @@ export const MembershipsPage: React.FC = () => {
 
     setRemoveLoading(true)
     try {
-      await membershipService.removeMembership(memberToRemove.id)
+      await membershipService.removeMember(memberToRemove.id)
       setSnackbarMessage('Member removed successfully')
       setSnackbarSeverity('success')
       setSnackbarOpen(true)
@@ -580,10 +638,50 @@ export const MembershipsPage: React.FC = () => {
               </Alert>
             )}
 
-            {filteredMembers.length === 0 && !membersLoading && (
+            {/* Search Bar */}
+            {!membersLoading && allMembers.length > 0 && (
+              <Box sx={{ mb: 2 }}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  placeholder="Search by name, email, role, position, or unit..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setPage(0) // Reset to first page when searching
+                  }}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Search color="action" />
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{
+                    maxWidth: 400,
+                    '& .MuiOutlinedInput-root': {
+                      bgcolor: 'background.paper',
+                    },
+                  }}
+                />
+                {searchQuery && (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ mt: 0.5, display: 'block' }}
+                  >
+                    Found {sortedMembers.length} result
+                    {sortedMembers.length !== 1 ? 's' : ''} for "{searchQuery}"
+                  </Typography>
+                )}
+              </Box>
+            )}
+
+            {sortedMembers.length === 0 && !membersLoading && (
               <Alert severity="info">
-                No members found. Click "Add Member" to invite users to this
-                domain.
+                {searchQuery
+                  ? `No members found matching "${searchQuery}". Try a different search term.`
+                  : 'No members found. Click "Add Member" to invite users to this domain.'}
               </Alert>
             )}
 
@@ -662,6 +760,20 @@ export const MembershipsPage: React.FC = () => {
                           {renderSortIcon('addedByName')}
                         </Box>
                       </TableCell>
+                      <TableCell
+                        sx={{
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          '&:hover': { bgcolor: 'action.hover' },
+                        }}
+                        onClick={() => handleSort('createdAt')}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          Date Added
+                          {renderSortIcon('createdAt')}
+                        </Box>
+                      </TableCell>
                       <TableCell align="right" sx={{ fontWeight: 600 }}>
                         Actions
                       </TableCell>
@@ -713,19 +825,26 @@ export const MembershipsPage: React.FC = () => {
                           />
                         </TableCell>
                         <TableCell>
-                          <Box>
-                            <Typography variant="body2">
-                              {membership.addedByName || 'System'}
-                            </Typography>
-                            {membership.createdAt && (
+                          <Typography variant="body2">
+                            {membership.addedByName || 'System'}
+                          </Typography>
+                        </TableCell>
+                        <TableCell>
+                          {membership.createdAt ? (
+                            <Box>
+                              <Typography variant="body2">
+                                {formatDate(membership.createdAt)}
+                              </Typography>
                               <Typography
                                 variant="caption"
                                 color="text.secondary"
                               >
-                                {formatDate(membership.createdAt)}
+                                {formatTime(membership.createdAt)}
                               </Typography>
-                            )}
-                          </Box>
+                            </Box>
+                          ) : (
+                            <Typography variant="body2">—</Typography>
+                          )}
                         </TableCell>
                         <TableCell align="right">
                           <Box
@@ -876,33 +995,22 @@ export const MembershipsPage: React.FC = () => {
               </TableContainer>
             )}
 
-            {membersData && membersData.data.totalPages > 1 && (
-              <Box
+            {/* Pagination */}
+            {sortedMembers.length > 0 && (
+              <TablePagination
+                component="div"
+                count={sortedMembers.length}
+                page={page}
+                onPageChange={handleChangePage}
+                rowsPerPage={rowsPerPage}
+                onRowsPerPageChange={handleChangeRowsPerPage}
+                rowsPerPageOptions={[5, 10, 25, 50]}
                 sx={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  gap: 1,
-                  mt: 2,
+                  borderTop: 1,
+                  borderColor: 'divider',
+                  bgcolor: 'background.paper',
                 }}
-              >
-                <Button
-                  disabled={isDomainSuspended || page === 0}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  Previous
-                </Button>
-                <Typography sx={{ alignSelf: 'center' }}>
-                  Page {page + 1} of {membersData.data.totalPages}
-                </Typography>
-                <Button
-                  disabled={
-                    isDomainSuspended || page >= membersData.data.totalPages - 1
-                  }
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </Box>
+              />
             )}
           </CardContent>
         </Card>
@@ -1321,7 +1429,7 @@ export const MembershipsPage: React.FC = () => {
                         role: e.target.value,
                       }))
                     }
-                    disabled={!canManageMembers}
+                    disabled={!isDomainChiefAdmin}
                   >
                     {(() => {
                       const domainType =
@@ -1378,7 +1486,9 @@ export const MembershipsPage: React.FC = () => {
                     })()}
                   </Select>
                   <FormHelperText>
-                    Update the role for this member
+                    {isDomainChiefAdmin
+                      ? 'Update the role for this member'
+                      : 'Only Chief Administrators can change member roles'}
                   </FormHelperText>
                 </FormControl>
 

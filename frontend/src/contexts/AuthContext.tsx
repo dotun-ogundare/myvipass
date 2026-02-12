@@ -147,8 +147,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         email: data.email,
         firstName: data.firstName || '',
         lastName: data.lastName || '',
-        fullName: `${data.firstName || ''} ${data.lastName || ''}`.trim(),
-        phone: data.email, // Use email as phone placeholder since we don't have phone in LoginResponse
+        fullName:
+          data.fullName ||
+          `${data.firstName || ''} ${data.lastName || ''}`.trim(),
+        phone: data.phone || '', // Use phone from API response, leave empty if not available
       }
       console.log('AuthContext - Created userData:', userData)
       setUser(userData)

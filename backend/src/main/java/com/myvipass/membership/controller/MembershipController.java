@@ -206,13 +206,14 @@ public class MembershipController {
     /**
      * Update membership details (position and unit).
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can update membership details.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can update membership details.</p>
+     * <p>DOMAIN_ADMIN can only update DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      * @param request update request
      * @return updated membership
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PutMapping("/{membershipId}")
     public ResponseEntity<ApiResponse<MembershipResponse>> updateMembershipDetails(
             @PathVariable Long membershipId,
@@ -227,12 +228,13 @@ public class MembershipController {
     /**
      * Suspend a membership.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can suspend memberships.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can suspend memberships.</p>
+     * <p>DOMAIN_ADMIN can only suspend DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      * @return success message
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PostMapping("/{membershipId}/suspend")
     public ResponseEntity<ApiResponse<Void>> suspendMembership(@PathVariable Long membershipId) {
         log.info("Suspend membership request for ID: {}", membershipId);
@@ -245,12 +247,13 @@ public class MembershipController {
     /**
      * Activate a membership.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can activate memberships.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can activate memberships.</p>
+     * <p>DOMAIN_ADMIN can only activate DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      * @return success message
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PostMapping("/{membershipId}/activate")
     public ResponseEntity<ApiResponse<Void>> activateMembership(@PathVariable Long membershipId) {
         log.info("Activate membership request for ID: {}", membershipId);
@@ -263,12 +266,13 @@ public class MembershipController {
     /**
      * Revoke a membership.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can revoke memberships.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can revoke memberships.</p>
+     * <p>DOMAIN_ADMIN can only revoke DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      * @return success message
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PostMapping("/{membershipId}/revoke")
     public ResponseEntity<ApiResponse<Void>> revokeMembership(@PathVariable Long membershipId) {
         log.info("Revoke membership request for ID: {}", membershipId);
@@ -281,13 +285,14 @@ public class MembershipController {
     /**
      * Remove a member from a domain completely.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can remove members.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can remove members.</p>
+     * <p>DOMAIN_ADMIN can only remove DOMAIN_USER members.</p>
      * <p>This action permanently deletes the membership and notifies the member.</p>
      * 
      * @param membershipId membership ID
      * @return success message
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @DeleteMapping("/{membershipId}")
     public ResponseEntity<ApiResponse<Void>> removeMember(@PathVariable Long membershipId) {
         log.info("Remove member request for ID: {}", membershipId);
@@ -300,13 +305,14 @@ public class MembershipController {
     /**
      * Create or update user profile for a membership.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can manage profiles.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can manage profiles.</p>
+     * <p>DOMAIN_ADMIN can only manage DOMAIN_USER profiles.</p>
      * 
      * @param membershipId membership ID
      * @param request profile details
      * @return created/updated profile
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @PutMapping("/{membershipId}/profile")
     public ResponseEntity<ApiResponse<DomainUserProfileResponse>> createOrUpdateProfile(
             @PathVariable Long membershipId,
@@ -321,12 +327,13 @@ public class MembershipController {
     /**
      * Get user profile for a membership.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can view profiles.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can view profiles.</p>
+     * <p>DOMAIN_ADMIN can only view DOMAIN_USER profiles.</p>
      * 
      * @param membershipId membership ID
      * @return profile details
      */
-    @RequiresDomainChiefAdmin
+    @RequiresDomainAdmin
     @GetMapping("/{membershipId}/profile")
     public ResponseEntity<ApiResponse<DomainUserProfileResponse>> getProfile(
             @PathVariable Long membershipId) {

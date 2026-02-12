@@ -3,6 +3,7 @@ package com.myvipass.account.controller;
 import com.myvipass.account.dto.AccountResponse;
 import com.myvipass.account.dto.ChangePasswordRequest;
 import com.myvipass.account.dto.CreateAccountRequest;
+import com.myvipass.account.dto.UpdateAccountRequest;
 import com.myvipass.account.service.AccountService;
 import com.myvipass.common.dto.ApiResponse;
 import com.myvipass.common.dto.PageResponse;
@@ -82,6 +83,31 @@ public class AccountController {
         AccountResponse response = accountService.getAccountById(accountId);
         
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /**
+     * Update own account details.
+     * 
+     * <p>Authenticated users can update their own full name and phone number.
+     * The accountId in the path must match the authenticated user's account.</p>
+     * 
+     * @param accountId account ID to update
+     * @param request update details
+     * @return updated account
+     */
+    @PreAuthorize("isAuthenticated()")
+    @PutMapping("/{accountId}")
+    public ResponseEntity<ApiResponse<AccountResponse>> updateOwnAccount(
+            @PathVariable Long accountId,
+            @Valid @RequestBody UpdateAccountRequest request) {
+        DomainContext context = DomainContextHolder.getContext();
+        Long callerAccountId = context.getAccountId();
+        
+        log.info("Update own account request for ID: {} by account: {}", accountId, callerAccountId);
+        
+        AccountResponse response = accountService.updateOwnAccount(accountId, callerAccountId, request);
+        
+        return ResponseEntity.ok(ApiResponse.success("Account updated successfully.", response));
     }
 
     /**

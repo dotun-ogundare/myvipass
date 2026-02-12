@@ -63,6 +63,26 @@ public class DomainOnboardingService {
             throw new IllegalArgumentException("Domain already exists: " + request.getDomainName());
         }
 
+        // Parse domain type for validation
+        DomainType domainType = DomainType.valueOf(request.getType());
+
+        // GLOBAL domain restriction: Check if admin email belongs to a GLOBAL domain
+        // Accounts in GLOBAL domains cannot belong to any other domain
+        if (membershipRepository.existsByAccountEmailAndDomainType(request.getAdminEmail(), DomainType.GLOBAL)) {
+            throw new IllegalArgumentException(
+                "This email belongs to an account with global system access and cannot be assigned to another domain. " +
+                "Please use a different email address."
+            );
+        }
+
+        // GLOBAL domain restriction: If creating a GLOBAL domain, the admin email must not exist in any other domain
+        // Super admins can only have one instance of existence on the system
+        if (domainType == DomainType.GLOBAL && membershipRepository.existsAnyMembershipByAccountEmail(request.getAdminEmail())) {
+            throw new IllegalArgumentException(
+                "A super admin can only exist under one domain. Please use another email or delete the provided email from existing domain."
+            );
+        }
+
         // Check if account with this email already exists
         Optional<Account> existingAccount = accountRepository.findByEmail(request.getAdminEmail());
         boolean isExistingAccount = existingAccount.isPresent();
@@ -77,7 +97,7 @@ public class DomainOnboardingService {
                 .name(request.getDomainName())
                 .address(request.getAddress())
                 .info(request.getInfo())
-                .type(DomainType.valueOf(request.getType()))
+                .type(domainType)
                 .phone(request.getContactPhone())
                 .city(request.getCity())
                 .state(request.getState())

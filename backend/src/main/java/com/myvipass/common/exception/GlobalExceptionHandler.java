@@ -25,7 +25,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ViPassException.class)
     public ResponseEntity<ErrorResponse> handleViPassException(ViPassException ex) {
-        log.error("ViPass exception: {}", ex.getMessage(), ex);
+        // Use warn level for known business exceptions (no stack trace needed)
+        log.warn("ViPass exception: {} [{}]", ex.getMessage(), ex.getErrorCode());
         
         ErrorResponse response = ErrorResponse.builder()
             .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
@@ -51,6 +52,21 @@ public class GlobalExceptionHandler {
             .build();
             
         return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(ResourceAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleResourceAlreadyExistsException(ResourceAlreadyExistsException ex) {
+        log.warn("Resource already exists: {}", ex.getMessage());
+        
+        ErrorResponse response = ErrorResponse.builder()
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
+            .status(HttpStatus.CONFLICT.value())
+            .error("Conflict")
+            .message(ex.getMessage())
+            .errorCode("RESOURCE_ALREADY_EXISTS")
+            .build();
+            
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
     }
 
     @ExceptionHandler(BusinessRuleException.class)
@@ -128,9 +144,39 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex) {
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
+        log.warn("Authentication failed: {}", ex.getMessage());
+        
+        ErrorResponse response = ErrorResponse.builder()
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
+            .status(HttpStatus.UNAUTHORIZED.value())
+            .error("Unauthorized")
+            .message(ex.getMessage())
+            .errorCode("AUTHENTICATION_FAILED")
+            .build();
+            
+        return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(ValidationException.class)
+    public ResponseEntity<ErrorResponse> handleValidationException(ValidationException ex) {
         log.warn("Validation failed: {}", ex.getMessage());
+        
+        ErrorResponse response = ErrorResponse.builder()
+            .timestamp(ErrorResponse.formatTimestamp(LocalDateTime.now()))
+            .status(HttpStatus.BAD_REQUEST.value())
+            .error("Bad Request")
+            .message(ex.getMessage())
+            .errorCode("VALIDATION_FAILED")
+            .build();
+            
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
+        log.warn("Request validation failed: {}", ex.getMessage());
         
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {

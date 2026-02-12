@@ -197,7 +197,7 @@ public class EmailService {
                                 <!-- Content -->
                                 <tr>
                                     <td style="padding: 40px 30px;">
-                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">New Domain Access Granted!</h2>
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">You have been added to a new Domain</h2>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
                                             Hello <strong>%s</strong>,
@@ -274,7 +274,7 @@ public class EmailService {
 
         sendHtmlEmail(
             email,
-            "New Domain Access Granted - ViPass",
+            "You have been added to a new Domain - ViPass",
             htmlContent
         );
     }
@@ -439,7 +439,7 @@ public class EmailService {
                                 <!-- Content -->
                                 <tr>
                                     <td style="padding: 40px 30px;">
-                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">New %s Access Granted!</h2>
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">You have been added to a new %s</h2>
                                         
                                         <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
                                             Hello <strong>%s</strong>,

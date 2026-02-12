@@ -3,6 +3,7 @@ package com.myvipass.membership.service;
 import com.myvipass.account.repository.AccountRepository;
 import com.myvipass.auth.entity.AccountSetupToken;
 import com.myvipass.auth.repository.AccountSetupTokenRepository;
+import com.myvipass.common.enums.DomainType;
 import com.myvipass.common.enums.MembershipStatus;
 import com.myvipass.common.enums.Role;
 import com.myvipass.common.exception.ResourceAlreadyExistsException;
@@ -34,6 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -94,6 +96,23 @@ public class MembershipService {
         // Verify domain exists
         Domain domain = domainRepository.findById(request.getDomainId())
                 .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + request.getDomainId()));
+
+        // GLOBAL domain restriction: Check if account belongs to a GLOBAL domain
+        // Accounts in GLOBAL domains cannot belong to any other domain
+        if (membershipRepository.existsByAccountIdAndDomainType(request.getAccountId(), DomainType.GLOBAL)) {
+            throw new ValidationException(
+                "This account has global system access and cannot be added to another domain. " +
+                "Super admins can only exist under one domain."
+            );
+        }
+
+        // GLOBAL domain restriction: If target domain is GLOBAL, the account must not exist in any other domain
+        // Super admins can only have one instance of existence on the system
+        if (domain.getType() == DomainType.GLOBAL && membershipRepository.existsAnyMembershipByAccountEmail(account.getEmail())) {
+            throw new ValidationException(
+                "A super admin can only exist under one domain. Please use another account or remove this account from existing domain."
+            );
+        }
 
         // Check if membership already exists
         if (membershipRepository.findByAccountIdAndDomainId(request.getAccountId(), request.getDomainId()).isPresent()) {
@@ -279,8 +298,11 @@ public class MembershipService {
     public MembershipResponse updateMembershipDetails(Long membershipId, com.myvipass.membership.dto.UpdateMembershipRequest request) {
         log.info("Updating membership details: membershipId={}", membershipId);
 
-        DomainMembership membership = membershipRepository.findById(membershipId)
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
 
         // Update position and unit
         if (request.getMembershipPosition() != null) {
@@ -304,7 +326,8 @@ public class MembershipService {
     /**
      * Suspend a membership.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can suspend memberships.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can suspend memberships.</p>
+     * <p>DOMAIN_ADMIN can only suspend DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      */
@@ -312,8 +335,11 @@ public class MembershipService {
     public void suspendMembership(Long membershipId) {
         log.info("Suspending membership: {}", membershipId);
 
-        DomainMembership membership = membershipRepository.findById(membershipId)
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
 
         membership.suspend();
         membershipRepository.save(membership);
@@ -324,7 +350,8 @@ public class MembershipService {
     /**
      * Activate a membership.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can activate memberships.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can activate memberships.</p>
+     * <p>DOMAIN_ADMIN can only activate DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      */
@@ -332,8 +359,11 @@ public class MembershipService {
     public void activateMembership(Long membershipId) {
         log.info("Activating membership: {}", membershipId);
 
-        DomainMembership membership = membershipRepository.findById(membershipId)
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
 
         membership.activate();
         membershipRepository.save(membership);
@@ -344,7 +374,8 @@ public class MembershipService {
     /**
      * Revoke a membership.
      * 
-     * <p>SUPER_ADMIN or DOMAIN_CHIEF_ADMIN can revoke memberships.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can revoke memberships.</p>
+     * <p>DOMAIN_ADMIN can only revoke DOMAIN_USER members.</p>
      * 
      * @param membershipId membership ID
      */
@@ -352,8 +383,11 @@ public class MembershipService {
     public void revokeMembership(Long membershipId) {
         log.info("Revoking membership: {}", membershipId);
 
-        DomainMembership membership = membershipRepository.findById(membershipId)
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
 
         membership.suspend();
         membershipRepository.save(membership);
@@ -364,7 +398,8 @@ public class MembershipService {
     /**
      * Remove a member from a domain completely.
      * 
-     * <p>DOMAIN_CHIEF_ADMIN or SUPER_ADMIN can remove members.</p>
+     * <p>DOMAIN_ADMIN, DOMAIN_CHIEF_ADMIN, or SUPER_ADMIN can remove members.</p>
+     * <p>DOMAIN_ADMIN can only remove DOMAIN_USER members.</p>
      * <p>This action permanently deletes the membership and associated data,
      * and immediately notifies the member via email.</p>
      * 
@@ -383,6 +418,9 @@ public class MembershipService {
         // Load membership with full details to get member information for notification
         DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
 
         // Get member information for notification before deletion
         String memberEmail = membership.getAccount().getEmail();
@@ -445,8 +483,11 @@ public class MembershipService {
     public DomainUserProfileResponse createOrUpdateProfile(Long membershipId, DomainUserProfileRequest request) {
         log.info("Creating/updating profile for membership: {}", membershipId);
 
-        DomainMembership membership = membershipRepository.findById(membershipId)
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
 
         DomainUserProfile profile = profileRepository.findByMembershipId(membershipId)
                 .orElse(null);
@@ -470,12 +511,20 @@ public class MembershipService {
     /**
      * Get user profile for a membership.
      * 
+     * <p>DOMAIN_ADMIN can only view DOMAIN_USER profiles.</p>
+     * 
      * @param membershipId membership ID
      * @return profile details
      * @throws ResourceNotFoundException if profile not found
      */
     @Transactional(readOnly = true)
     public DomainUserProfileResponse getProfile(Long membershipId) {
+        DomainMembership membership = membershipRepository.findByIdWithDetails(membershipId)
+                .orElseThrow(() -> new ResourceNotFoundException("Membership not found: " + membershipId));
+
+        // Validate domain admin can only manage domain users
+        validateDomainAdminCanManageMember(membership);
+
         DomainUserProfile profile = profileRepository.findByMembershipId(membershipId)
                 .orElseThrow(() -> new ResourceNotFoundException("Profile not found for membership: " + membershipId));
         
@@ -499,6 +548,23 @@ public class MembershipService {
         // Verify domain exists
         Domain domain = domainRepository.findById(request.getDomainId())
                 .orElseThrow(() -> new ResourceNotFoundException("Domain not found: " + request.getDomainId()));
+
+        // GLOBAL domain restriction: Check if email belongs to an account in a GLOBAL domain
+        // Accounts in GLOBAL domains cannot belong to any other domain
+        if (membershipRepository.existsByAccountEmailAndDomainType(request.getEmail(), DomainType.GLOBAL)) {
+            throw new ValidationException(
+                "This email belongs to an account with global system access and cannot be added to another domain. " +
+                "Super admins can only exist under one domain."
+            );
+        }
+
+        // GLOBAL domain restriction: If target domain is GLOBAL, the email must not exist in any other domain
+        // Super admins can only have one instance of existence on the system
+        if (domain.getType() == DomainType.GLOBAL && membershipRepository.existsAnyMembershipByAccountEmail(request.getEmail())) {
+            throw new ValidationException(
+                "A super admin can only exist under one domain. Please use another email or delete the provided email from existing domain."
+            );
+        }
 
         // Check if account exists, create if not
         Optional<Account> existingAccount = accountRepository.findByEmailIgnoreCase(request.getEmail());
@@ -726,6 +792,26 @@ public class MembershipService {
                 continue;
             }
 
+            // GLOBAL domain restriction: Check if email belongs to an account in a GLOBAL domain
+            // Accounts in GLOBAL domains cannot belong to any other domain
+            if (membershipRepository.existsByAccountEmailAndDomainType(trimmedEmail, DomainType.GLOBAL)) {
+                failed.add(BulkAddMembersResponse.MemberResult.builder()
+                        .email(trimmedEmail)
+                        .error("This email has global system access and cannot be added to another domain")
+                        .build());
+                continue;
+            }
+
+            // GLOBAL domain restriction: If target domain is GLOBAL, the email must not exist in any other domain
+            // Super admins can only have one instance of existence on the system
+            if (domain.getType() == DomainType.GLOBAL && membershipRepository.existsAnyMembershipByAccountEmail(trimmedEmail)) {
+                failed.add(BulkAddMembersResponse.MemberResult.builder()
+                        .email(trimmedEmail)
+                        .error("A super admin can only exist under one domain. Please use another email or remove this email from existing domain.")
+                        .build());
+                continue;
+            }
+
             try {
                 // Check if account exists, create if not
                 Optional<Account> existingAccount = accountRepository.findByEmailIgnoreCase(trimmedEmail);
@@ -876,6 +962,47 @@ public class MembershipService {
 
         if (roles.contains(Role.SUPER_ADMIN)) {
             throw new ValidationException("SUPER_ADMIN cannot be assigned as a domain role");
+        }
+    }
+
+    /**
+     * Check if the current user can manage the target membership.
+     * 
+     * <p>SUPER_ADMIN and DOMAIN_CHIEF_ADMIN can manage any member.</p>
+     * <p>DOMAIN_ADMIN can only manage members who have only DOMAIN_USER role.</p>
+     * 
+     * @param membership the target membership to manage
+     * @throws ValidationException if current user lacks permission
+     */
+    private void validateDomainAdminCanManageMember(DomainMembership membership) {
+        // Check if current user is SUPER_ADMIN or DOMAIN_CHIEF_ADMIN
+        boolean isSuperOrChief = SecurityContextHolder.getContext().getAuthentication()
+                .getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_SUPER_ADMIN") 
+                        || auth.getAuthority().equals("ROLE_DOMAIN_CHIEF_ADMIN"));
+        
+        // If super admin or chief admin, they can manage anyone
+        if (isSuperOrChief) {
+            return;
+        }
+        
+        // At this point, the user must be DOMAIN_ADMIN (validated by @RequiresDomainAdmin)
+        // Check if target member has any role other than DOMAIN_USER
+        Set<Role> targetRoles = membership.getRoles().stream()
+                .map(DomainRole::getRole)
+                .collect(Collectors.toSet());
+        
+        // DOMAIN_ADMIN can only manage members with DOMAIN_USER role only
+        boolean hasPrivilegedRole = targetRoles.stream()
+                .anyMatch(role -> role != Role.DOMAIN_USER);
+        
+        if (hasPrivilegedRole) {
+            String roleName = targetRoles.contains(Role.DOMAIN_CHIEF_ADMIN) ? "Chief Administrator" :
+                             targetRoles.contains(Role.DOMAIN_ADMIN) ? "Administrator" :
+                             targetRoles.contains(Role.DOMAIN_SECURITY_CONTROL) ? "Security Control Officer" :
+                             "privileged member";
+            throw new ValidationException("Domain Administrators can only manage regular Domain Users. " +
+                    "This member is a " + roleName + " and requires a Chief Administrator to manage.");
         }
     }
 }

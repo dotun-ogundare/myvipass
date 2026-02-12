@@ -3,6 +3,7 @@ package com.myvipass.account.service;
 import com.myvipass.account.dto.AccountResponse;
 import com.myvipass.account.dto.ChangePasswordRequest;
 import com.myvipass.account.dto.CreateAccountRequest;
+import com.myvipass.account.dto.UpdateAccountRequest;
 import com.myvipass.account.mapper.AccountMapper;
 import com.myvipass.account.repository.AccountRepository;
 import com.myvipass.common.exception.AuthenticationException;
@@ -272,6 +273,44 @@ public class AccountService {
         accountRepository.save(account);
 
         log.info("Account activated successfully: {}", accountId);
+    }
+
+    /**
+     * Update own account details.
+     * 
+     * <p>Authenticated users can update their own full name and phone number.</p>
+     * 
+     * @param accountId account ID (must match the authenticated user)
+     * @param callerAccountId the ID of the authenticated user making the request
+     * @param request update details
+     * @return updated account
+     * @throws ResourceNotFoundException if account not found
+     * @throws com.myvipass.common.exception.UnauthorizedException if user tries to update another account
+     */
+    @Transactional
+    public AccountResponse updateOwnAccount(Long accountId, Long callerAccountId, UpdateAccountRequest request) {
+        log.info("Update account request for ID: {} by account: {}", accountId, callerAccountId);
+
+        // Ensure user can only update their own account
+        if (!accountId.equals(callerAccountId)) {
+            log.warn("Account {} attempted to update account {}", callerAccountId, accountId);
+            throw new com.myvipass.common.exception.UnauthorizedException("You can only update your own account");
+        }
+
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found: " + accountId));
+
+        // Update fields
+        account.setFullName(request.getFullName());
+        if (request.getPhone() != null) {
+            account.setPhone(request.getPhone().isBlank() ? null : request.getPhone());
+        }
+
+        Account savedAccount = accountRepository.save(account);
+
+        log.info("Account updated successfully: {}", accountId);
+
+        return accountMapper.toResponse(savedAccount);
     }
 
     /**
