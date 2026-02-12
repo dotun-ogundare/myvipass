@@ -472,3 +472,14 @@ export interface Visitor {
   createdAt: string
   updatedAt: string
 }
+
+// Contact Types (cross-domain contacts owned by accounts)
+export interface ContactSearchResult {
+  id: number
+  contactName: string
+  email?: string
+  phone?: string
+  gender?: string
+  nickname?: string
+  displayLabel: string
+}

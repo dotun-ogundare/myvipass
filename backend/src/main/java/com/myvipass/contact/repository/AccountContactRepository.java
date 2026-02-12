@@ -89,4 +89,33 @@ public interface AccountContactRepository extends JpaRepository<AccountContact, 
      */
     @Query("SELECT COUNT(ac) FROM AccountContact ac WHERE ac.account.id = :accountId")
     long countByAccountId(@Param("accountId") Long accountId);
+
+    /**
+     * Searches contacts by name for a specific account.
+     * Case-insensitive search on contact name or nickname.
+     * 
+     * @param accountId Account ID
+     * @param searchTerm Search term to match against contact name or nickname
+     * @return List of account-contact relationships matching the search
+     */
+    @Query("SELECT ac FROM AccountContact ac JOIN FETCH ac.contact c " +
+           "WHERE ac.account.id = :accountId " +
+           "AND (LOWER(c.contactName) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
+           "     OR LOWER(ac.nickname) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
+           "ORDER BY c.contactName ASC")
+    List<AccountContact> searchContactsByAccountId(
+        @Param("accountId") Long accountId,
+        @Param("searchTerm") String searchTerm
+    );
+
+    /**
+     * Finds all contacts for an account with fetched contact entities.
+     * 
+     * @param accountId Account ID
+     * @return List of account-contact relationships with contacts fetched
+     */
+    @Query("SELECT ac FROM AccountContact ac JOIN FETCH ac.contact c " +
+           "WHERE ac.account.id = :accountId " +
+           "ORDER BY c.contactName ASC")
+    List<AccountContact> findByAccountIdWithContacts(@Param("accountId") Long accountId);
 }

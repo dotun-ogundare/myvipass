@@ -358,4 +358,27 @@ public class ContactService {
             return null;
         }
     }
+
+    /**
+     * Searches contacts for the current authenticated account.
+     * Matches against contact name or nickname (case-insensitive).
+     * 
+     * @param searchTerm Search term to match
+     * @return List of matching account-contact relationships
+     */
+    @Transactional(readOnly = true)
+    public List<AccountContact> searchMyContacts(String searchTerm) {
+        Account currentAccount = getCurrentAccount();
+        if (currentAccount == null) {
+            return List.of();
+        }
+        
+        if (searchTerm == null || searchTerm.isBlank()) {
+            // Return all contacts if no search term (limited to first 20)
+            List<AccountContact> all = accountContactRepository.findByAccountIdWithContacts(currentAccount.getId());
+            return all.size() > 20 ? all.subList(0, 20) : all;
+        }
+        
+        return accountContactRepository.searchContactsByAccountId(currentAccount.getId(), searchTerm.trim());
+    }
 }

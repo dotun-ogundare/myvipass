@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   Dialog,
   DialogTitle,
@@ -28,6 +28,7 @@ import {
   Switch,
   Card,
   CardContent,
+  Autocomplete,
 } from '@mui/material'
 import {
   CloseOutlined,
@@ -49,11 +50,13 @@ import {
   ArrowForwardOutlined,
 } from '@mui/icons-material'
 import { appointmentService } from '../services/appointmentService'
+import { contactService } from '../services/contactService'
 import type {
   CreateAppointmentRequest,
   UpdateAppointmentRequest,
   Gender,
   Appointment,
+  ContactSearchResult,
 } from '../types'
 
 interface CreateAppointmentDialogProps {
@@ -126,6 +129,45 @@ export default function CreateAppointmentDialog({
   const [saveVisitor, setSaveVisitor] = useState(false)
   const [visitorNickname, setVisitorNickname] = useState('')
 
+  // Contact autocomplete state
+  const [contactOptions, setContactOptions] = useState<ContactSearchResult[]>(
+    [],
+  )
+  const [contactsLoading, setContactsLoading] = useState(false)
+  const [selectedContact, setSelectedContact] =
+    useState<ContactSearchResult | null>(null)
+
+  // Debounced contact search function
+  const searchContacts = useCallback(async (searchTerm: string) => {
+    if (!searchTerm || searchTerm.length < 2) {
+      setContactOptions([])
+      return
+    }
+
+    setContactsLoading(true)
+    try {
+      const results = await contactService.searchContacts(searchTerm)
+      setContactOptions(results)
+    } catch (err) {
+      console.error('Failed to search contacts:', err)
+      setContactOptions([])
+    } finally {
+      setContactsLoading(false)
+    }
+  }, [])
+
+  // Handle contact selection - autofill visitor fields
+  const handleContactSelect = (contact: ContactSearchResult | null) => {
+    setSelectedContact(contact)
+    if (contact) {
+      setVisitorName(contact.contactName)
+      if (contact.email) setVisitorEmail(contact.email)
+      if (contact.phone) setVisitorPhone(contact.phone)
+      if (contact.gender) setVisitorGender(contact.gender as Gender)
+      if (contact.nickname) setVisitorNickname(contact.nickname)
+    }
+  }
+
   const handleClose = () => {
     if (!loading) {
       resetForm()
@@ -138,6 +180,8 @@ export default function CreateAppointmentDialog({
     setVisitorEmail(editingAppointment?.visitorEmail || '')
     setVisitorPhone(editingAppointment?.visitorPhone || '')
     setVisitorGender(editingAppointment?.visitorGender || '')
+    setSelectedContact(null)
+    setContactOptions([])
     setAppointmentStart(
       editingAppointment?.appointmentStart
         ? editingAppointment.appointmentStart.slice(0, 16)
@@ -515,31 +559,188 @@ export default function CreateAppointmentDialog({
 
               <Grid container spacing={2.5}>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    fullWidth
-                    required
-                    label="Visitor Name"
-                    placeholder="First Name, Middle Name, Last Name"
-                    value={visitorName}
-                    onChange={(e) => setVisitorName(e.target.value)}
+                  <Autocomplete
+                    freeSolo
+                    options={contactOptions}
+                    getOptionLabel={(option) =>
+                      typeof option === 'string' ? option : option.displayLabel
+                    }
+                    loading={contactsLoading}
+                    value={selectedContact}
+                    inputValue={visitorName}
+                    onInputChange={(_event, newInputValue, reason) => {
+                      if (reason === 'input') {
+                        setVisitorName(newInputValue)
+                        searchContacts(newInputValue)
+                      } else if (reason === 'clear') {
+                        setVisitorName('')
+                        setSelectedContact(null)
+                        setContactOptions([])
+                      }
+                    }}
+                    onChange={(_event, newValue) => {
+                      if (typeof newValue === 'string') {
+                        setVisitorName(newValue)
+                        setSelectedContact(null)
+                      } else {
+                        handleContactSelect(newValue)
+                      }
+                    }}
                     disabled={loading || !!editingAppointment}
-                    helperText="Legal name for identification"
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: 2,
-                        bgcolor: alpha(theme.palette.background.default, 0.5),
+                    isOptionEqualToValue={(option, value) =>
+                      option.id === value.id
+                    }
+                    filterOptions={(x) => x} // Disable client-side filtering, we use server search
+                    slotProps={{
+                      paper: {
+                        sx: {
+                          background: `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
+                          border: 'none',
+                          boxShadow: `0 8px 32px ${alpha(theme.palette.primary.main, 0.35)}`,
+                          borderRadius: 3,
+                          mt: 1,
+                          overflow: 'hidden',
+                          '& .MuiAutocomplete-listbox': {
+                            py: 1,
+                          },
+                          '& .MuiAutocomplete-option': {
+                            py: 1.5,
+                            px: 2,
+                            mx: 1,
+                            my: 0.5,
+                            borderRadius: 2,
+                            color: 'white',
+                            transition: 'all 0.2s ease',
+                            '&:hover': {
+                              bgcolor: alpha(theme.palette.common.white, 0.15),
+                              transform: 'translateX(4px)',
+                            },
+                            '&[aria-selected="true"]': {
+                              bgcolor: alpha(theme.palette.common.white, 0.25),
+                            },
+                          },
+                          '& .MuiAutocomplete-noOptions': {
+                            color: alpha(theme.palette.common.white, 0.7),
+                          },
+                        },
                       },
                     }}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PersonOutlined
-                            fontSize="small"
-                            sx={{ color: 'primary.main' }}
-                          />
-                        </InputAdornment>
-                      ),
-                    }}
+                    renderOption={(props, option) => (
+                      <Box component="li" {...props} key={option.id}>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.5,
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              width: 40,
+                              height: 40,
+                              borderRadius: '50%',
+                              bgcolor: alpha(theme.palette.common.white, 0.2),
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <PersonOutlined
+                              sx={{ color: 'white', fontSize: 20 }}
+                            />
+                          </Box>
+                          <Box
+                            sx={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              minWidth: 0,
+                            }}
+                          >
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                fontWeight: 600,
+                                color: 'white',
+                                lineHeight: 1.3,
+                              }}
+                            >
+                              {option.contactName}
+                              {option.nickname && (
+                                <Typography
+                                  component="span"
+                                  variant="body2"
+                                  sx={{
+                                    color: alpha(
+                                      theme.palette.common.white,
+                                      0.7,
+                                    ),
+                                    ml: 1,
+                                    fontWeight: 400,
+                                  }}
+                                >
+                                  ({option.nickname})
+                                </Typography>
+                              )}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: alpha(theme.palette.common.white, 0.7),
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {[option.email, option.phone]
+                                .filter(Boolean)
+                                .join(' • ')}
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </Box>
+                    )}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        fullWidth
+                        required
+                        label="Visitor Name"
+                        placeholder="First Name, Middle Name, Last Name"
+                        helperText="Legal name for identification"
+                        sx={{
+                          '& .MuiOutlinedInput-root': {
+                            borderRadius: 2,
+                            bgcolor: alpha(
+                              theme.palette.background.default,
+                              0.5,
+                            ),
+                          },
+                        }}
+                        InputProps={{
+                          ...params.InputProps,
+                          startAdornment: (
+                            <>
+                              <InputAdornment position="start">
+                                <PersonOutlined
+                                  fontSize="small"
+                                  sx={{ color: 'primary.main' }}
+                                />
+                              </InputAdornment>
+                              {params.InputProps.startAdornment}
+                            </>
+                          ),
+                          endAdornment: (
+                            <>
+                              {contactsLoading ? (
+                                <CircularProgress color="inherit" size={20} />
+                              ) : null}
+                              {params.InputProps.endAdornment}
+                            </>
+                          ),
+                        }}
+                      />
+                    )}
                   />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
