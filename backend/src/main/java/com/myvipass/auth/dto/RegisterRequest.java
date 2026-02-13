@@ -41,4 +41,9 @@ public class RegisterRequest {
     @NotBlank(message = "Password is required")
     @Size(min = 8, message = "Password must be at least 8 characters")
     private String password;
+
+    /**
+     * Password strength score (0-100) as calculated by zxcvbn.
+     */
+    private Integer passwordStrengthScore;
 }

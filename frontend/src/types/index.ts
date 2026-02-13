@@ -35,6 +35,7 @@ export interface RegisterRequest {
   email: string
   phone?: string
   password: string
+  passwordStrengthScore?: number
 }
 
 export interface LoginResponse {

@@ -68,6 +68,14 @@ public class Account extends BaseEntity {
     private Boolean isLocked = false;
 
     /**
+     * Whether the email has been verified.
+     * Accounts with unverified emails cannot log in.
+     */
+    @Column(name = "email_verified", nullable = false)
+    @Builder.Default
+    private Boolean emailVerified = false;
+
+    /**
      * Timestamp of most recent successful login
      */
     @Column(name = "last_login")
@@ -94,6 +102,13 @@ public class Account extends BaseEntity {
      */
     @Column(name = "password_strength_score")
     private Integer passwordStrengthScore;
+
+    /**
+     * Gender of the user.
+     * E.g., male, female, other, prefer_not_to_say
+     */
+    @Column(name = "gender", length = 50)
+    private String gender;
 
     /**
      * Updates the last login timestamp to current time

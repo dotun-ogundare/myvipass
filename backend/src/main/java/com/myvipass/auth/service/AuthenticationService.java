@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -34,6 +35,7 @@ public class AuthenticationService {
     private final DomainMembershipRepository membershipRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final EmailVerificationService emailVerificationService;
 
     /**
      * Authenticate user with email and password.
@@ -57,6 +59,12 @@ public class AuthenticationService {
         if (account.getIsLocked()) {
             log.warn("Login attempt for locked account: {}", account.getEmail());
             throw new AuthenticationException("Account is locked. Contact administrator");
+        }
+
+        // Verify email is verified
+        if (!account.getEmailVerified()) {
+            log.warn("Login attempt for unverified email: {}", account.getEmail());
+            throw new AuthenticationException("Please verify your email address before logging in. Check your inbox for the verification link.");
         }
 
         // Verify password
@@ -225,7 +233,8 @@ public class AuthenticationService {
      * Register a new user account (public - no authentication required).
      * 
      * <p>Creates a new account that is not associated with any domain.
-     * The user can later be added to domains by administrators.</p>
+     * The account is created with emailVerified = false and a verification
+     * email is sent. The user must click the verification link before logging in.</p>
      * 
      * @param request registration details
      * @return created account ID
@@ -241,19 +250,97 @@ public class AuthenticationService {
             throw new AuthenticationException("Email already registered");
         }
 
-        // Create new account
+        // Create new account (unverified by default)
         Account account = Account.builder()
                 .email(request.getEmail())
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .passwordStrengthScore(request.getPasswordStrengthScore())
                 .isLocked(false)
+                .emailVerified(false)
                 .build();
 
         Account savedAccount = accountRepository.save(account);
-        log.info("Account created successfully for email: {}", savedAccount.getEmail());
+        log.info("Account created successfully for email: {} (pending email verification)", savedAccount.getEmail());
+
+        // Send verification email
+        emailVerificationService.sendVerificationEmail(savedAccount);
 
         return savedAccount.getId();
+    }
+
+    /**
+     * Register a new user account for the referral program.
+     * 
+     * <p>Creates a new account with a unique referral code. The account is created
+     * with emailVerified = false and a verification email is sent. After email
+     * verification, a welcome email with the referral code is sent.</p>
+     * 
+     * @param request referral registration details
+     * @return created account ID
+     * @throws AuthenticationException if email already exists
+     */
+    @Transactional
+    public Long registerReferral(RegisterReferralRequest request) {
+        log.info("Referral program registration attempt for email: {}", request.getEmail());
+
+        // Check if email already exists
+        if (accountRepository.findByEmail(request.getEmail()).isPresent()) {
+            log.warn("Registration failed - email already exists: {}", request.getEmail());
+            throw new AuthenticationException("Email already registered");
+        }
+
+        // Generate unique referral code
+        String referralCode = generateUniqueReferralCode();
+
+        // Create new account (unverified by default) with referral code
+        Account account = Account.builder()
+                .email(request.getEmail())
+                .fullName(request.getFullName())
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .gender(request.getGender())
+                .referralCode(referralCode)
+                .isLocked(false)
+                .emailVerified(false)
+                .build();
+
+        Account savedAccount = accountRepository.save(account);
+        log.info("Referral account created successfully for email: {} with referral code: {} (pending email verification)", 
+                savedAccount.getEmail(), referralCode);
+
+        // Send verification email (referral-specific)
+        emailVerificationService.sendReferralVerificationEmail(savedAccount);
+
+        return savedAccount.getId();
+    }
+
+    /**
+     * Generates a unique 8-character alphanumeric referral code.
+     * 
+     * @return unique referral code
+     */
+    private String generateUniqueReferralCode() {
+        String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        Random random = new Random();
+        String code;
+        int maxAttempts = 10;
+        int attempts = 0;
+
+        do {
+            StringBuilder sb = new StringBuilder(8);
+            for (int i = 0; i < 8; i++) {
+                sb.append(characters.charAt(random.nextInt(characters.length())));
+            }
+            code = sb.toString();
+            attempts++;
+        } while (accountRepository.findByReferralCode(code).isPresent() && attempts < maxAttempts);
+
+        if (attempts >= maxAttempts) {
+            throw new RuntimeException("Failed to generate unique referral code after " + maxAttempts + " attempts");
+        }
+
+        return code;
     }
 
     /**

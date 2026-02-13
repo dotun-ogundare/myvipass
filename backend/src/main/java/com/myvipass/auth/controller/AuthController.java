@@ -8,10 +8,12 @@ import com.myvipass.auth.dto.ForgotPasswordRequest;
 import com.myvipass.auth.dto.LoginRequest;
 import com.myvipass.auth.dto.LoginResponse;
 import com.myvipass.auth.dto.RegisterRequest;
+import com.myvipass.auth.dto.RegisterReferralRequest;
 import com.myvipass.auth.dto.ResetPasswordRequest;
 import com.myvipass.auth.dto.TokenResponse;
 import com.myvipass.auth.service.AccountSetupService;
 import com.myvipass.auth.service.AuthenticationService;
+import com.myvipass.auth.service.EmailVerificationService;
 import com.myvipass.auth.service.PasswordResetService;
 import com.myvipass.common.dto.ApiResponse;
 import com.myvipass.common.security.DomainContext;
@@ -50,6 +52,7 @@ public class AuthController {
     private final AuthenticationService authenticationService;
     private final AccountSetupService accountSetupService;
     private final PasswordResetService passwordResetService;
+    private final EmailVerificationService emailVerificationService;
 
     /**
      * Authenticate user with email and password.
@@ -257,8 +260,72 @@ public class AuthController {
         Long accountId = authenticationService.register(request);
         
         return ResponseEntity.ok(ApiResponse.success(
-            "Account created successfully. You can now login with your email and password.",
+            "Registration successful. Please check your email to verify your account.",
             accountId
+        ));
+    }
+
+    /**
+     * Referral program registration.
+     * 
+     * <p>Allows new users to create accounts and join the referral program.
+     * A unique referral code will be generated and sent via email after
+     * email verification is complete.</p>
+     * 
+     * @param request registration details including gender
+     * @return success message with account ID
+     */
+    @PostMapping("/register-referral")
+    public ResponseEntity<ApiResponse<Long>> registerReferral(
+            @Valid @RequestBody RegisterReferralRequest request) {
+        log.info("Referral program registration request for email: {}", request.getEmail());
+        
+        Long accountId = authenticationService.registerReferral(request);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Registration successful. Please check your email to verify your account.",
+            accountId
+        ));
+    }
+
+    /**
+     * Verify email address with token.
+     * 
+     * <p>Called when user clicks the verification link in their email.
+     * Marks the account as verified so they can log in.</p>
+     * 
+     * @param token verification token from email link
+     * @return success message
+     */
+    @GetMapping("/verify-email")
+    public ResponseEntity<ApiResponse<Void>> verifyEmail(@RequestParam String token) {
+        log.info("Email verification request received");
+        
+        emailVerificationService.verifyEmail(token);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Email verified successfully. You can now log in.",
+            null
+        ));
+    }
+
+    /**
+     * Resend verification email.
+     * 
+     * <p>Used when the original verification email was not received or expired.</p>
+     * 
+     * @param email the email address to resend verification to
+     * @return success message
+     */
+    @PostMapping("/resend-verification")
+    public ResponseEntity<ApiResponse<Void>> resendVerification(@RequestParam String email) {
+        log.info("Resend verification email request for: {}", email);
+        
+        emailVerificationService.resendVerificationEmail(email);
+        
+        return ResponseEntity.ok(ApiResponse.success(
+            "Verification email sent. Please check your inbox.",
+            null
         ));
     }
 }

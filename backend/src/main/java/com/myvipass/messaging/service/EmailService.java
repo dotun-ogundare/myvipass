@@ -1740,4 +1740,222 @@ public class EmailService {
             throw new RuntimeException("Failed to send email", e);
         }
     }
+
+    /**
+     * Send email verification link for new user registration.
+     * Not async to ensure errors are caught and logged properly.
+     */
+    public void sendEmailVerificationEmail(String email, String fullName, String verificationUrl, String validityHours) {
+        log.info("Sending email verification email to: {}", email);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Verify Your Email - ViPass</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Welcome to ViPass!</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Verify Your Email Address</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Hi %s,
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Thank you for signing up for ViPass! To complete your registration 
+                                            and activate your account, please verify your email address by clicking 
+                                            the button below.
+                                        </p>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="%s" style="background: linear-gradient(135deg, #667eea 0%%, #764ba2 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(102, 126, 234, 0.4);">Verify Email Address</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #999999; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            Or copy and paste this link into your browser:<br>
+                                            <a href="%s" style="color: #667eea; word-break: break-all;">%s</a>
+                                        </p>
+                                        
+                                        <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #856404; margin: 0; font-size: 14px;">
+                                                <strong>⚠️ Important:</strong> This link will expire in <strong>%s hours</strong>. 
+                                                Please verify your email as soon as possible.
+                                            </p>
+                                        </div>
+                                        
+                                        <div style="border-top: 2px solid #f0f0f0; margin: 30px 0; padding-top: 30px;">
+                                            <p style="color: #666666; line-height: 1.6; margin: 0; font-size: 14px;">
+                                                <strong>Didn't create an account?</strong><br/>
+                                                If you didn't sign up for ViPass, you can safely ignore this email. 
+                                                The unverified account will be automatically deleted.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 30px; text-align: center; border-top: 1px solid #e9ecef;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 14px;">
+                                            Questions? Contact us at <a href="mailto:support@myvipass.com" style="color: #667eea; text-decoration: none;">support@myvipass.com</a>
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            © 2026 ViPass Access Control. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            verificationUrl,
+            verificationUrl,
+            verificationUrl,
+            validityHours
+        );
+
+        sendHtmlEmail(
+            email,
+            "Verify Your Email Address - ViPass",
+            htmlContent
+        );
+    }
+
+    /**
+     * Send email verification link for referral program registration.
+     * Uses a referral-specific message and branding.
+     */
+    public void sendReferralVerificationEmail(String email, String fullName, String verificationUrl, String validityHours) {
+        log.info("Sending referral verification email to: {}", email);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Verify Your Email - ViPass Referral Program</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #00b894 0%%, #00cec9 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">ViPass Referral Program</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Verify Your Email Address</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Hi %s,
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Thank you for signing up for the Referral Program on ViPass! 
+                                            To complete your registration and receive your unique referral code, 
+                                            please verify your email address by clicking the button below.
+                                        </p>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="%s" style="background: linear-gradient(135deg, #00b894 0%%, #00cec9 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(0, 184, 148, 0.4);">Verify Email Address</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <p style="color: #999999; line-height: 1.6; margin: 20px 0 0 0; font-size: 14px;">
+                                            Or copy and paste this link into your browser:<br>
+                                            <a href="%s" style="color: #00b894; word-break: break-all;">%s</a>
+                                        </p>
+                                        
+                                        <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #856404; margin: 0; font-size: 14px;">
+                                                <strong>⚠️ Important:</strong> This link will expire in <strong>%s hours</strong>. 
+                                                Please verify your email as soon as possible.
+                                            </p>
+                                        </div>
+                                        
+                                        <div style="border-top: 2px solid #f0f0f0; margin: 30px 0; padding-top: 30px;">
+                                            <h3 style="color: #333333; margin: 0 0 15px 0; font-size: 18px;">What happens next?</h3>
+                                            <ul style="color: #666666; line-height: 1.8; margin: 0; padding-left: 20px;">
+                                                <li>Verify your email to activate your account</li>
+                                                <li>Receive your unique referral code via email</li>
+                                                <li>Share your code with friends and organizations</li>
+                                                <li>Earn rewards when your referrals join ViPass</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div style="border-top: 2px solid #f0f0f0; margin: 30px 0; padding-top: 30px;">
+                                            <p style="color: #666666; line-height: 1.6; margin: 0; font-size: 14px;">
+                                                <strong>Didn't sign up for the Referral Program?</strong><br/>
+                                                If you didn't sign up, you can safely ignore this email. 
+                                                The unverified account will be automatically deleted.
+                                            </p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 30px; text-align: center; border-top: 1px solid #e9ecef;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 14px;">
+                                            Questions? Contact us at <a href="mailto:support@myvipass.com" style="color: #00b894; text-decoration: none;">support@myvipass.com</a>
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            © 2026 ViPass Access Control. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            verificationUrl,
+            verificationUrl,
+            verificationUrl,
+            validityHours
+        );
+
+        sendHtmlEmail(
+            email,
+            "Verify Your Email - ViPass Referral Program",
+            htmlContent
+        );
+    }
 }

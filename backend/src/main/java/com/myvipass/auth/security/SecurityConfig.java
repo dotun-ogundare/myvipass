@@ -64,7 +64,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
                 .requestMatchers("/auth/login", "/auth/select-domain", "/auth/complete-setup", "/auth/setup-info").permitAll()
-                .requestMatchers("/auth/register", "/auth/forgot-password", "/auth/reset-password").permitAll()
+                .requestMatchers("/auth/register", "/auth/register-referral", "/auth/forgot-password", "/auth/reset-password").permitAll()
+                .requestMatchers("/auth/verify-email", "/auth/resend-verification").permitAll()
                 .requestMatchers("/health", "/actuator/health").permitAll()
                 .requestMatchers("/bootstrap/**").permitAll()
                 
