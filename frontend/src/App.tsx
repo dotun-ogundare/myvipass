@@ -47,7 +47,10 @@ function App() {
               {/* Public Routes */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
-              <Route path="/subscribe_referral" element={<SubscribeReferralPage />} />
+              <Route
+                path="/subscribe_referral"
+                element={<SubscribeReferralPage />}
+              />
               <Route path="/setup-password" element={<SetupPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/verify-email" element={<VerifyEmailPage />} />

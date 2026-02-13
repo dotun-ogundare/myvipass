@@ -122,8 +122,7 @@ export const SubscribeReferralPage: React.FC = () => {
       setRegistrationSuccess(true)
     } catch (err: any) {
       setError(
-        err.response?.data?.message ||
-          'Registration failed. Please try again.',
+        err.response?.data?.message || 'Registration failed. Please try again.',
       )
     } finally {
       setLoading(false)
@@ -172,11 +171,7 @@ export const SubscribeReferralPage: React.FC = () => {
               <Typography variant="h4" fontWeight={700} gutterBottom>
                 Check Your Email
               </Typography>
-              <Typography
-                variant="body1"
-                color="text.secondary"
-                sx={{ mb: 3 }}
-              >
+              <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
                 We've sent a verification link to:
               </Typography>
               <Typography
@@ -187,11 +182,7 @@ export const SubscribeReferralPage: React.FC = () => {
               >
                 {formData.email}
               </Typography>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mb: 4 }}
-              >
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
                 Please click the link in the email to verify your account and
                 complete your registration for the Referral Program. The link
                 will expire in 24 hours.
@@ -424,8 +415,8 @@ export const SubscribeReferralPage: React.FC = () => {
                           sx={{ color: '#00b894', fontWeight: 500 }}
                         >
                           Terms of Service
-                        </Link>
-                        {' '}and{' '}
+                        </Link>{' '}
+                        and{' '}
                         <Link
                           href="/privacy"
                           target="_blank"
