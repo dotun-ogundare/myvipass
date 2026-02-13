@@ -22,7 +22,6 @@ import {
   Lock,
   Person,
   Phone,
-  PersonAddOutlined,
   MarkEmailReadOutlined,
 } from '@mui/icons-material'
 import { authService } from '../services/authService'
@@ -208,26 +207,23 @@ export const RegisterPage: React.FC = () => {
               {/* Logo/Brand */}
               <Box sx={{ textAlign: 'center', mb: 4 }}>
                 <Box
+                  component="img"
+                  src="/myvipass_logo.png"
+                  alt="MyVipass"
                   sx={{
-                    width: 64,
                     height: 64,
-                    borderRadius: 2,
-                    background:
-                      'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    maxWidth: 220,
+                    width: 'auto',
+                    objectFit: 'contain',
                     margin: '0 auto',
                     mb: 2,
                   }}
-                >
-                  <PersonAddOutlined sx={{ fontSize: 32, color: 'white' }} />
-                </Box>
+                />
                 <Typography variant="h4" fontWeight={700} gutterBottom>
                   Create Account
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Join ViPass Access Control
+                  Join Vipass
                 </Typography>
               </Box>
 
@@ -431,17 +427,21 @@ export const RegisterPage: React.FC = () => {
                           '&.Mui-checked': {
                             color: '#667eea',
                           },
+                          p: 0,
+                          mr: 1,
                         }}
                       />
                     }
                     label={
                       <Typography
                         variant="body2"
-                        color={
-                          termsTouched && !agreedToTerms
-                            ? 'error'
-                            : 'text.secondary'
-                        }
+                        sx={{
+                          color:
+                            termsTouched && !agreedToTerms
+                              ? '#f44336'
+                              : 'text.secondary',
+                          lineHeight: 1.5,
+                        }}
                       >
                         I agree to the{' '}
                         <Link
@@ -463,7 +463,7 @@ export const RegisterPage: React.FC = () => {
                         </Link>
                       </Typography>
                     }
-                    sx={{ mt: 1, alignItems: 'flex-start' }}
+                    sx={{ mt: 1, alignItems: 'center', mx: 0 }}
                   />
 
                   {/* Submit Button */}

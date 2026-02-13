@@ -20,13 +20,7 @@ import {
   DialogContent,
   DialogActions,
 } from '@mui/material'
-import {
-  Visibility,
-  VisibilityOff,
-  Email,
-  Lock,
-  LoginOutlined,
-} from '@mui/icons-material'
+import { Visibility, VisibilityOff, Email, Lock } from '@mui/icons-material'
 import { useAuth } from '../contexts/AuthContext'
 import { apiClient } from '../lib/axios'
 import { DomainSelectionDialog } from '../components/DomainSelectionDialog'
@@ -181,25 +175,23 @@ export function LoginPage() {
           {/* Logo/Brand */}
           <Box sx={{ textAlign: 'center', mb: 4 }}>
             <Box
+              component="img"
+              src="/myvipass_logo.png"
+              alt="MyVipass"
               sx={{
-                width: 64,
                 height: 64,
-                borderRadius: 2,
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                maxWidth: 220,
+                width: 'auto',
+                objectFit: 'contain',
                 margin: '0 auto',
                 mb: 2,
               }}
-            >
-              <LoginOutlined sx={{ fontSize: 32, color: 'white' }} />
-            </Box>
+            />
             <Typography variant="h4" fontWeight={700} gutterBottom>
-              Welcome to ViPass
+              Welcome
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Sign in to manage access control
+              Sign in to your account
             </Typography>
           </Box>
 
