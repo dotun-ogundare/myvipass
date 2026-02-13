@@ -18,6 +18,8 @@ import com.myvipass.common.exception.ValidationException;
 import com.myvipass.common.security.DomainContextHolder;
 import com.myvipass.common.service.QrCodeService;
 import com.myvipass.contact.service.ContactService;
+import com.myvipass.domain.entity.Domain;
+import com.myvipass.domain.repository.DomainRepository;
 import com.myvipass.membership.entity.DomainMembership;
 import com.myvipass.membership.repository.DomainMembershipRepository;
 import com.myvipass.messaging.service.EmailService;
@@ -34,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Service for managing appointments.
@@ -48,6 +53,7 @@ public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final AppointmentEventRepository appointmentEventRepository;
     private final DomainMembershipRepository membershipRepository;
+    private final DomainRepository domainRepository;
     private final VisitorService visitorService;
     private final QrCodeService qrCodeService;
     private final EmailService emailService;
@@ -292,8 +298,24 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public Page<AppointmentResponse> getAppointmentsByVisitorEmail(String visitorEmail, Pageable pageable) {
         log.info("Fetching appointments for visitor email: {}", visitorEmail);
-        return appointmentRepository.findByVisitorEmail(visitorEmail, pageable)
-            .map(appointmentMapper::toResponse);
+        
+        Page<Appointment> appointmentsPage = appointmentRepository.findByVisitorEmail(visitorEmail, pageable);
+        
+        // Collect all unique domain IDs
+        Set<Long> domainIds = appointmentsPage.getContent().stream()
+            .map(Appointment::getDomainId)
+            .collect(Collectors.toSet());
+        
+        // Batch fetch all domains and create a map
+        Map<Long, String> domainNameMap = domainRepository.findAllById(domainIds).stream()
+            .collect(Collectors.toMap(Domain::getId, Domain::getName));
+        
+        // Map appointments to responses and enrich with domain names
+        return appointmentsPage.map(appointment -> {
+            AppointmentResponse response = appointmentMapper.toResponse(appointment);
+            response.setDomainName(domainNameMap.get(appointment.getDomainId()));
+            return response;
+        });
     }
 
     /**

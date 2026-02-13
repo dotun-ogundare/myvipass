@@ -21,6 +21,7 @@ public class AppointmentResponse {
 
     private Long id;
     private Long domainId;
+    private String domainName;
     
     // Host information
     private Long hostMembershipId;

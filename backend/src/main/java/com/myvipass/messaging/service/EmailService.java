@@ -1958,4 +1958,110 @@ public class EmailService {
             htmlContent
         );
     }
+
+    /**
+     * Send welcome email with referral code after successful email verification.
+     */
+    public void sendReferralWelcomeEmail(String email, String fullName, String referralCode) {
+        log.info("Sending referral welcome email with code to: {}", email);
+
+        String htmlContent = String.format("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>Welcome to ViPass Referral Program</title>
+            </head>
+            <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f4; padding: 20px;">
+                    <tr>
+                        <td align="center">
+                            <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                <!-- Header -->
+                                <tr>
+                                    <td style="background: linear-gradient(135deg, #00b894 0%%, #00cec9 100%%); padding: 40px 30px; text-align: center;">
+                                        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Welcome to ViPass!</h1>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Content -->
+                                <tr>
+                                    <td style="padding: 40px 30px;">
+                                        <h2 style="color: #333333; margin: 0 0 20px 0; font-size: 24px;">Congratulations, %s!</h2>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 20px 0; font-size: 16px;">
+                                            Your email has been verified and you're now officially part of the 
+                                            <strong style="color: #00b894;">ViPass Referral Program</strong>!
+                                        </p>
+                                        
+                                        <p style="color: #666666; line-height: 1.6; margin: 0 0 30px 0; font-size: 16px;">
+                                            Here is your unique referral code:
+                                        </p>
+                                        
+                                        <!-- Referral Code Box -->
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <div style="background: linear-gradient(135deg, #00b894 0%%, #00cec9 100%%); color: #ffffff; padding: 20px 40px; border-radius: 8px; display: inline-block;">
+                                                        <span style="font-size: 32px; font-weight: 700; letter-spacing: 4px;">%s</span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                        
+                                        <div style="border-top: 2px solid #f0f0f0; margin: 30px 0; padding-top: 30px;">
+                                            <h3 style="color: #333333; margin: 0 0 15px 0; font-size: 18px;">How to use your referral code:</h3>
+                                            <ul style="color: #666666; line-height: 1.8; margin: 0; padding-left: 20px;">
+                                                <li>Share this code with friends, businesses, and organizations</li>
+                                                <li>When they sign up and use your code, you earn rewards</li>
+                                                <li>Track your referrals in your ViPass dashboard</li>
+                                                <li>The more you refer, the more you earn!</li>
+                                            </ul>
+                                        </div>
+                                        
+                                        <div style="background-color: #e8f8f5; border-left: 4px solid #00b894; padding: 15px; margin: 30px 0; border-radius: 4px;">
+                                            <p style="color: #00b894; margin: 0; font-size: 14px;">
+                                                <strong>💡 Pro Tip:</strong> Save this email so you can easily find your referral code anytime!
+                                            </p>
+                                        </div>
+                                        
+                                        <table width="100%%" cellpadding="0" cellspacing="0">
+                                            <tr>
+                                                <td align="center" style="padding: 20px 0;">
+                                                    <a href="https://myvipass.com/login" style="background: linear-gradient(135deg, #00b894 0%%, #00cec9 100%%); color: #ffffff; padding: 14px 40px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 6px rgba(0, 184, 148, 0.4);">Go to Dashboard</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Footer -->
+                                <tr>
+                                    <td style="background-color: #f8f9fa; padding: 30px; text-align: center; border-top: 1px solid #e9ecef;">
+                                        <p style="color: #999999; margin: 0 0 10px 0; font-size: 14px;">
+                                            Questions about the referral program? Contact us at <a href="mailto:support@myvipass.com" style="color: #00b894; text-decoration: none;">support@myvipass.com</a>
+                                        </p>
+                                        <p style="color: #999999; margin: 0; font-size: 12px;">
+                                            © 2026 ViPass Access Control. All rights reserved.
+                                        </p>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </body>
+            </html>
+            """,
+            fullName,
+            referralCode
+        );
+
+        sendHtmlEmail(
+            email,
+            "Your ViPass Referral Code is Here!",
+            htmlContent
+        );
+    }
 }

@@ -123,6 +123,17 @@ public class EmailVerificationService {
         tokenRepository.save(verificationToken);
 
         log.info("Email verified successfully for account: {}", account.getEmail());
+
+        // If account has a referral code, send the welcome email with the code
+        if (account.getReferralCode() != null && !account.getReferralCode().isEmpty()) {
+            log.info("Sending referral welcome email with code to: {}", account.getEmail());
+            emailService.sendReferralWelcomeEmail(
+                    account.getEmail(),
+                    account.getFullName(),
+                    account.getReferralCode()
+            );
+        }
+
         return account;
     }
 
