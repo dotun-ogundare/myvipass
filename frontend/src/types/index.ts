@@ -348,6 +348,7 @@ export interface Appointment {
   id: string
   domainId: number
   domainName?: string
+  domainLogoUrl?: string
   // Host information
   hostMembershipId: number
   hostName: string

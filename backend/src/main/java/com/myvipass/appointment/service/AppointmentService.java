@@ -307,13 +307,17 @@ public class AppointmentService {
             .collect(Collectors.toSet());
         
         // Batch fetch all domains and create a map
-        Map<Long, String> domainNameMap = domainRepository.findAllById(domainIds).stream()
-            .collect(Collectors.toMap(Domain::getId, Domain::getName));
+        Map<Long, Domain> domainMap = domainRepository.findAllById(domainIds).stream()
+            .collect(Collectors.toMap(Domain::getId, d -> d));
         
-        // Map appointments to responses and enrich with domain names
+        // Map appointments to responses and enrich with domain info
         return appointmentsPage.map(appointment -> {
             AppointmentResponse response = appointmentMapper.toResponse(appointment);
-            response.setDomainName(domainNameMap.get(appointment.getDomainId()));
+            Domain domain = domainMap.get(appointment.getDomainId());
+            if (domain != null) {
+                response.setDomainName(domain.getName());
+                response.setDomainLogoUrl(domain.getLogoUrl());
+            }
             return response;
         });
     }

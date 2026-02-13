@@ -111,7 +111,8 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
 
   const isDomainChiefAdmin = checkRole('DOMAIN_CHIEF_ADMIN')
   const isDomainAdmin = checkRole('DOMAIN_ADMIN')
-  const isDomainSecurity = checkRole('SECURITY_CONTROL') || checkRole('DOMAIN_SECURITY_CONTROL')
+  const isDomainSecurity =
+    checkRole('SECURITY_CONTROL') || checkRole('DOMAIN_SECURITY_CONTROL')
   // Ordinary user = has DOMAIN_USER but not admin/chief/security
   const isOrdinaryUser =
     !isDomainChiefAdmin && !isDomainAdmin && !isDomainSecurity && !isSuperAdmin
@@ -119,7 +120,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const [domainMenuAnchor, setDomainMenuAnchor] = useState<null | HTMLElement>(
-    null
+    null,
   )
   const [profileDialogOpen, setProfileDialogOpen] = useState(false)
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
@@ -150,7 +151,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
   const [snackbarOpen, setSnackbarOpen] = useState(false)
   const [snackbarMessage, setSnackbarMessage] = useState('')
   const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>(
-    'success'
+    'success',
   )
 
   const handleDrawerToggle = () => {
@@ -275,7 +276,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
       })
     } catch (error: any) {
       setPasswordError(
-        error.response?.data?.message || 'Failed to change password'
+        error.response?.data?.message || 'Failed to change password',
       )
     } finally {
       setPasswordLoading(false)
@@ -350,7 +351,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
           {
             text: 'Visitation Pass',
             icon: <ConfirmationNumber />,
-            path: '/visitation-pass',
+            path: '/my-access',
           },
           { text: 'Events Pass', icon: <EventNote />, path: '/events-pass' },
         ],
@@ -437,7 +438,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
                 <Typography variant="caption" color="text.secondary" noWrap>
                   {formatRolesString(
                     activeDomain.roles || '',
-                    activeDomain.domainType
+                    activeDomain.domainType,
                   )}
                 </Typography>
                 <Typography
@@ -549,7 +550,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
         {navItems.map((item) => {
           const isActive = item.path ? location.pathname === item.path : false
           const hasActiveChild = item.children?.some(
-            (child) => location.pathname === child.path
+            (child) => location.pathname === child.path,
           )
 
           // Collapsible menu item
@@ -1118,7 +1119,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
                   <Typography variant="caption" color="text.secondary" noWrap>
                     {formatRolesString(
                       activeDomain.roles || '',
-                      activeDomain.domainType
+                      activeDomain.domainType,
                     )}
                   </Typography>
                 }
@@ -1184,7 +1185,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
                         >
                           {formatRolesString(
                             domain.roles || '',
-                            domain.domainType
+                            domain.domainType,
                           )}
                         </Typography>
                       }
@@ -1243,7 +1244,7 @@ export const ModernLayout: React.FC<ModernLayoutProps> = ({ children }) => {
               <Chip
                 label={formatRolesString(
                   activeDomain.roles,
-                  activeDomain.domainType
+                  activeDomain.domainType,
                 )}
                 size="small"
                 sx={{ fontSize: '0.7rem', height: 22 }}
