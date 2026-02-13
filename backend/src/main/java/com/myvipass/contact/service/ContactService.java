@@ -196,6 +196,28 @@ public class ContactService {
     }
 
     /**
+     * Creates a contact for the current authenticated user.
+     * 
+     * <p>Uses the same logic as findOrCreateAndLinkContact - if a contact with
+     * the same email+phone combination exists, links to it instead of creating
+     * a duplicate.</p>
+     * 
+     * @param contactName Contact's full name
+     * @param email Contact's email (may be null)
+     * @param phone Contact's phone (may be null)
+     * @param genderStr Contact's gender as string (may be null)
+     * @param nickname User's nickname for this contact (may be null)
+     * @return The contact (existing or newly created)
+     */
+    @Transactional
+    public Contact createContactForCurrentUser(String contactName, String email, 
+                                                String phone, String genderStr, 
+                                                String nickname) {
+        Account account = getCurrentAccount();
+        return findOrCreateAndLinkContact(account, contactName, email, phone, genderStr, nickname);
+    }
+
+    /**
      * Gets all contacts for the current authenticated user.
      * 
      * @param pageable Pagination parameters
@@ -263,6 +285,113 @@ public class ContactService {
     }
 
     /**
+     * Updates a contact with complex handling for email/phone changes.
+     * 
+     * <p>Update Rules:</p>
+     * <ul>
+     *   <li>Name, gender, nickname: Can be directly edited on the contact</li>
+     *   <li>Email and/or Phone changes: If other accounts are linked to the contact,
+     *       the system finds or creates a contact with the new email/phone and re-links
+     *       the current account. If only the current account owns the contact, direct
+     *       edit is allowed.</li>
+     * </ul>
+     * 
+     * @param contactId Contact ID to update
+     * @param contactName New name (may be null to keep existing)
+     * @param email New email (may be null)
+     * @param phone New phone (may be null)
+     * @param genderStr New gender (may be null)
+     * @param nickname New nickname (may be null)
+     * @return The updated or newly linked contact
+     */
+    @Transactional
+    public Contact updateContact(Long contactId, String contactName, String email, 
+                                  String phone, String genderStr, String nickname) {
+        Account account = getCurrentAccount();
+        
+        // Verify the contact belongs to the current user
+        AccountContact accountContact = accountContactRepository
+            .findByAccountIdAndContactId(account.getId(), contactId)
+            .orElseThrow(() -> new ResourceNotFoundException("Contact not found or not owned by current user"));
+        
+        Contact existingContact = accountContact.getContact();
+        
+        // Normalize inputs
+        String normalizedEmail = normalizeEmail(email);
+        String normalizedPhone = normalizePhone(phone);
+        Gender gender = parseGender(genderStr);
+        String trimmedName = contactName != null && !contactName.isBlank() ? contactName.trim() : existingContact.getContactName();
+        String trimmedNickname = nickname != null && !nickname.isBlank() ? nickname.trim() : null;
+        
+        // Check if email or phone is being changed
+        boolean emailChanged = !java.util.Objects.equals(normalizedEmail, existingContact.getEmail());
+        boolean phoneChanged = !java.util.Objects.equals(normalizedPhone, existingContact.getPhone());
+        
+        if (!emailChanged && !phoneChanged) {
+            // No email/phone change - direct update allowed
+            existingContact.setContactName(trimmedName);
+            existingContact.setGender(gender);
+            accountContact.setNickname(trimmedNickname);
+            
+            contactRepository.save(existingContact);
+            accountContactRepository.save(accountContact);
+            
+            log.info("Directly updated contact {} for account {}", contactId, account.getId());
+            return existingContact;
+        }
+        
+        // Email or phone is being changed - check if other accounts are linked
+        long linkedAccountsCount = accountContactRepository.countByContactId(contactId);
+        
+        if (linkedAccountsCount == 1) {
+            // Only current account owns this contact - direct edit allowed
+            existingContact.setContactName(trimmedName);
+            existingContact.setEmail(normalizedEmail);
+            existingContact.setPhone(normalizedPhone);
+            existingContact.setGender(gender);
+            accountContact.setNickname(trimmedNickname);
+            
+            contactRepository.save(existingContact);
+            accountContactRepository.save(accountContact);
+            
+            log.info("Directly updated contact {} (only owner) for account {}", contactId, account.getId());
+            return existingContact;
+        }
+        
+        // Other accounts are linked - need to find or create a new contact
+        log.info("Contact {} has {} linked accounts, creating/finding new contact for account {}", 
+                contactId, linkedAccountsCount, account.getId());
+        
+        // Unlink from the old contact
+        accountContactRepository.delete(accountContact);
+        
+        // Find or create contact with the new email/phone
+        Contact newContact = findOrCreateAndLinkContact(account, trimmedName, normalizedEmail, 
+                normalizedPhone, genderStr, trimmedNickname);
+        
+        if (newContact == null) {
+            // This shouldn't happen, but if it does, revert
+            throw new IllegalStateException("Failed to create new contact record");
+        }
+        
+        log.info("Re-linked account {} from contact {} to contact {}", 
+                account.getId(), contactId, newContact.getId());
+        
+        return newContact;
+    }
+
+    /**
+     * Gets all contacts for the current user with relationship details.
+     * 
+     * @return List of AccountContact relationships with fetched contacts
+     */
+    @Transactional(readOnly = true)
+    public List<AccountContact> getMyContactsWithDetails() {
+        Account account = getCurrentAccount();
+        return accountContactRepository.findByAccountIdWithContacts(account.getId());
+    }
+
+    /**
      * Removes a contact from the current user's contact list.
      * 
      * <p>Note: This only removes the link, not the contact itself.
@@ -283,6 +412,33 @@ public class ContactService {
         
         // Note: We don't delete the contact even if no accounts own it anymore
         // This is by design - contacts are persistent records
+    }
+
+    /**
+     * Removes multiple contacts from the current user's contact list.
+     * 
+     * <p>Note: This only removes the links, not the contacts themselves.
+     * The contacts may still be owned by other accounts.</p>
+     * 
+     * @param contactIds List of contact IDs to unlink
+     */
+    @Transactional
+    public void removeContactsFromMyList(List<Long> contactIds) {
+        if (contactIds == null || contactIds.isEmpty()) {
+            return;
+        }
+        
+        Account account = getCurrentAccount();
+        
+        for (Long contactId : contactIds) {
+            accountContactRepository.findByAccountIdAndContactId(account.getId(), contactId)
+                .ifPresent(accountContact -> {
+                    accountContactRepository.delete(accountContact);
+                    log.info("Removed contact {} from account {}'s contact list", contactId, account.getId());
+                });
+        }
+        
+        log.info("Bulk removed {} contacts from account {}'s contact list", contactIds.size(), account.getId());
     }
 
     /**

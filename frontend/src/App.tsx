@@ -21,6 +21,7 @@ import AppointmentsPage from './pages/AppointmentsPage'
 import SecurityDashboard from './pages/SecurityDashboard'
 import CheckInPage from './pages/CheckInPage'
 import MyAccessPage from './pages/MyAccessPage'
+import MyContactsPage from './pages/MyContactsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 // Create a client for React Query
@@ -144,9 +145,12 @@ function App() {
               <Route
                 path="/check-in"
                 element={
-                  <ProtectedRoute 
-                    requireDomain 
-                    requiredRoles={['DOMAIN_SECURITY_CONTROL', 'SECURITY_CONTROL']}
+                  <ProtectedRoute
+                    requireDomain
+                    requiredRoles={[
+                      'DOMAIN_SECURITY_CONTROL',
+                      'SECURITY_CONTROL',
+                    ]}
                   >
                     <CheckInPage />
                   </ProtectedRoute>
@@ -159,6 +163,16 @@ function App() {
                 element={
                   <ProtectedRoute allowNoDomainAccess>
                     <MyAccessPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* My Contacts Page - Manage saved visitor contacts */}
+              <Route
+                path="/contacts"
+                element={
+                  <ProtectedRoute allowNoDomainAccess>
+                    <MyContactsPage />
                   </ProtectedRoute>
                 }
               />

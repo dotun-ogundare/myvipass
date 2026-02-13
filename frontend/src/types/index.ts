@@ -483,3 +483,23 @@ export interface ContactSearchResult {
   nickname?: string
   displayLabel: string
 }
+
+export interface ContactResponse {
+  id: number
+  contactName: string
+  email?: string
+  phone?: string
+  gender?: string
+  nickname?: string
+  linkedAccountsCount: number
+  linkedAt?: string
+  createdAt?: string
+}
+
+export interface UpdateContactRequest {
+  contactName?: string
+  email?: string
+  phone?: string
+  gender?: string
+  nickname?: string
+}
