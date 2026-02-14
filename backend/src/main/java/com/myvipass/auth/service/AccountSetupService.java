@@ -159,6 +159,7 @@ public class AccountSetupService {
         Account account = accountRepository.findByEmail(setupToken.getEmail())
                 .orElseGet(() -> {
                     // This is for legacy domain chief admin onboarding where account doesn't exist yet
+                    // emailVerified=true because they received the setup invitation email
                     Account newAccount = Account.builder()
                             .email(setupToken.getEmail())
                             .fullName(request.getFullName())
@@ -166,6 +167,7 @@ public class AccountSetupService {
                             .passwordHash(passwordEncoder.encode(request.getPassword()))
                             .discoverySource(request.getDiscoverySource())
                             .passwordStrengthScore(request.getPasswordStrengthScore())
+                            .emailVerified(true)
                             .isLocked(false)
                             .build();
                     return accountRepository.save(newAccount);
@@ -190,6 +192,11 @@ public class AccountSetupService {
         if (request.getPasswordStrengthScore() != null) {
             account.setPasswordStrengthScore(request.getPasswordStrengthScore());
         }
+        
+        // Mark email as verified - accounts set up via super admin onboarding
+        // don't need additional email verification since they received the
+        // setup invitation email and clicked the link to complete setup
+        account.setEmailVerified(true);
         
         Account savedAccount = accountRepository.save(account);
         log.info("Account password set for email: {}", setupToken.getEmail());

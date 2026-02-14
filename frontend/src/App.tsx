@@ -7,7 +7,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 // Pages
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
-import { SubscribeReferralPage } from './pages/SubscribeReferralPage'
+import { CreateAccountForReferralPage } from './pages/CreateAccountForReferralPage'
 import { SetupPasswordPage } from './pages/SetupPasswordPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
@@ -25,6 +25,10 @@ import CheckInPage from './pages/CheckInPage'
 import MyAccessPage from './pages/MyAccessPage'
 import MyContactsPage from './pages/MyContactsPage'
 import VisitorSettingsPage from './pages/VisitorSettingsPage'
+import ReferralProgramRouter from './pages/ReferralProgramRouter'
+import ReferralProgramNewPage from './pages/ReferralProgramNewPage'
+import ReferralProgramExistingPage from './pages/ReferralProgramExistingPage'
+import UpcomingAffiliatePage from './pages/UpcomingAffiliatePage'
 import { SettingsPage } from './pages/SettingsPage'
 
 // Create a client for React Query
@@ -49,8 +53,8 @@ function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route
-                path="/subscribe_referral"
-                element={<SubscribeReferralPage />}
+                path="/create_account_for_referral"
+                element={<CreateAccountForReferralPage />}
               />
               <Route path="/setup-password" element={<SetupPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -191,6 +195,42 @@ function App() {
                 element={
                   <ProtectedRoute allowNoDomainAccess>
                     <MyContactsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Referral Program Routes */}
+              <Route
+                path="/referral-program"
+                element={
+                  <ProtectedRoute allowNoDomainAccess>
+                    <ReferralProgramRouter />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/referral-program-new"
+                element={
+                  <ProtectedRoute allowNoDomainAccess>
+                    <ReferralProgramNewPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/referral-program-existing"
+                element={
+                  <ProtectedRoute allowNoDomainAccess>
+                    <ReferralProgramExistingPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Affiliate Program - Coming Soon */}
+              <Route
+                path="/upcoming_affiliate"
+                element={
+                  <ProtectedRoute allowNoDomainAccess>
+                    <UpcomingAffiliatePage />
                   </ProtectedRoute>
                 }
               />

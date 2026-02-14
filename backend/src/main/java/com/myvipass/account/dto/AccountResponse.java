@@ -58,4 +58,9 @@ public class AccountResponse {
      * Account creation timestamp
      */
     private LocalDateTime createdAt;
+
+    /**
+     * Referral code (if subscribed to referral program)
+     */
+    private String referralCode;
 }

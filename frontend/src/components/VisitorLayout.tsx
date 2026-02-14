@@ -25,6 +25,8 @@ import {
   Settings,
   KeyboardArrowDown,
   Close,
+  Share,
+  Handshake,
 } from '@mui/icons-material'
 
 const DRAWER_WIDTH = 260
@@ -61,8 +63,18 @@ export const VisitorLayout: React.FC<VisitorLayoutProps> = ({ children }) => {
     navigate('/login')
   }
 
-  const navItems = [
-    { text: 'Home', icon: <Home />, path: '/my-access' },
+  const mainNavItems = [{ text: 'Home', icon: <Home />, path: '/my-access' }]
+
+  const myVipassItems = [
+    { text: 'Referral Program', icon: <Share />, path: '/referral-program' },
+    {
+      text: 'Affiliate Program',
+      icon: <Handshake />,
+      path: '/upcoming_affiliate',
+    },
+  ]
+
+  const settingsItems = [
     { text: 'Settings', icon: <Settings />, path: '/visitor-settings' },
   ]
 
@@ -190,8 +202,139 @@ export const VisitorLayout: React.FC<VisitorLayoutProps> = ({ children }) => {
       {/* Navigation */}
       <Box sx={{ flex: 1, py: 2 }}>
         <List sx={{ px: 1.5 }}>
-          {navItems.map((item) => (
+          {mainNavItems.map((item) => (
             <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
+              <ListItemButton
+                component={Link}
+                to={item.path}
+                sx={{
+                  borderRadius: '10px',
+                  py: 1.5,
+                  px: 2,
+                  transition: 'all 0.2s ease',
+                  backgroundColor: isActive(item.path)
+                    ? 'rgba(102, 126, 234, 0.2)'
+                    : 'transparent',
+                  '&:hover': {
+                    backgroundColor: isActive(item.path)
+                      ? 'rgba(102, 126, 234, 0.25)'
+                      : 'rgba(255,255,255,0.06)',
+                  },
+                }}
+                onClick={() => isMobile && setMobileOpen(false)}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: 40,
+                    color: isActive(item.path)
+                      ? '#667eea'
+                      : 'rgba(255,255,255,0.6)',
+                  }}
+                >
+                  {item.icon}
+                </ListItemIcon>
+                <ListItemText
+                  primary={item.text}
+                  primaryTypographyProps={{
+                    fontSize: '0.9rem',
+                    fontWeight: isActive(item.path) ? 600 : 500,
+                    color: isActive(item.path)
+                      ? '#fff'
+                      : 'rgba(255,255,255,0.8)',
+                    fontFamily: '"Inter", sans-serif',
+                  }}
+                />
+                {isActive(item.path) && (
+                  <Box
+                    sx={{
+                      width: 4,
+                      height: 20,
+                      borderRadius: '4px',
+                      background:
+                        'linear-gradient(180deg, #667eea 0%, #764ba2 100%)',
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            </ListItem>
+          ))}
+
+          {/* My Vipass Section */}
+          <Typography
+            sx={{
+              px: 2,
+              pt: 2.5,
+              pb: 1,
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              color: 'rgba(255,255,255,0.4)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              fontFamily: '"Inter", sans-serif',
+            }}
+          >
+            My Vipass
+          </Typography>
+          {myVipassItems.map((item) => (
+            <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
+              <ListItemButton
+                component={Link}
+                to={item.path}
+                sx={{
+                  borderRadius: '10px',
+                  py: 1.5,
+                  px: 2,
+                  transition: 'all 0.2s ease',
+                  backgroundColor: isActive(item.path)
+                    ? 'rgba(102, 126, 234, 0.2)'
+                    : 'transparent',
+                  '&:hover': {
+                    backgroundColor: isActive(item.path)
+                      ? 'rgba(102, 126, 234, 0.25)'
+                      : 'rgba(255,255,255,0.06)',
+                  },
+                }}
+                onClick={() => isMobile && setMobileOpen(false)}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: 40,
+                    color: isActive(item.path)
+                      ? '#667eea'
+                      : 'rgba(255,255,255,0.6)',
+                  }}
+                >
+                  {item.icon}
+                </ListItemIcon>
+                <ListItemText
+                  primary={item.text}
+                  primaryTypographyProps={{
+                    fontSize: '0.9rem',
+                    fontWeight: isActive(item.path) ? 600 : 500,
+                    color: isActive(item.path)
+                      ? '#fff'
+                      : 'rgba(255,255,255,0.8)',
+                    fontFamily: '"Inter", sans-serif',
+                  }}
+                />
+                {isActive(item.path) && (
+                  <Box
+                    sx={{
+                      width: 4,
+                      height: 20,
+                      borderRadius: '4px',
+                      background:
+                        'linear-gradient(180deg, #667eea 0%, #764ba2 100%)',
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            </ListItem>
+          ))}
+
+          {/* Settings Section */}
+          {settingsItems.map((item) => (
+            <ListItem key={item.text} disablePadding sx={{ mb: 0.5, mt: 1 }}>
               <ListItemButton
                 component={Link}
                 to={item.path}

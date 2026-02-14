@@ -40,7 +40,7 @@ interface ReferralSignupRequest {
   gender: string
 }
 
-export const SubscribeReferralPage: React.FC = () => {
+export const CreateAccountForReferralPage: React.FC = () => {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
 

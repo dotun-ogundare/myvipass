@@ -243,4 +243,52 @@ public class AccountController {
         
         return ResponseEntity.ok(ApiResponse.success("Account activated successfully."));
     }
+
+    /**
+     * Get referral status for the authenticated user.
+     * 
+     * <p>Returns the user's referral code if they have subscribed to the referral program,
+     * or null if they haven't.</p>
+     * 
+     * @return referral code or null
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/me/referral")
+    public ResponseEntity<ApiResponse<String>> getReferralStatus() {
+        DomainContext context = DomainContextHolder.getContext();
+        Long accountId = context.getAccountId();
+        
+        log.info("Get referral status for account: {}", accountId);
+        
+        String referralCode = accountService.getReferralCode(accountId);
+        
+        log.info("Referral code for account {}: '{}' (isNull={}, isEmpty={})", 
+                accountId, referralCode, referralCode == null, 
+                referralCode != null && referralCode.isEmpty());
+        
+        // Use the two-parameter method to ensure referralCode goes to data field
+        return ResponseEntity.ok(ApiResponse.success("Referral code retrieved", referralCode));
+    }
+
+    /**
+     * Subscribe to the referral program.
+     * 
+     * <p>Generates a unique referral code for the authenticated user.</p>
+     * 
+     * @return the generated referral code
+     */
+    @PreAuthorize("isAuthenticated()")
+    @PostMapping("/me/referral/subscribe")
+    public ResponseEntity<ApiResponse<String>> subscribeToReferralProgram() {
+        DomainContext context = DomainContextHolder.getContext();
+        Long accountId = context.getAccountId();
+        
+        log.info("Subscribe to referral program request for account: {}", accountId);
+        
+        String referralCode = accountService.subscribeToReferralProgram(accountId);
+        
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Successfully subscribed to referral program.", referralCode));
+    }
 }

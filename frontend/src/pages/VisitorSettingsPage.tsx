@@ -62,9 +62,18 @@ const VisitorSettingsPage: React.FC = () => {
         fullName: formData.fullName,
         phone: formData.phone,
       })
+
+      // Try to refresh auth tokens, but don't fail if it doesn't work
+      // The profile update was already successful
+      try {
+        await refreshAuth()
+      } catch (refreshError) {
+        console.log(
+          'Token refresh after profile update failed, but profile was saved',
+        )
+      }
+
       setSuccess(true)
-      // Refresh auth to get updated user info
-      await refreshAuth()
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to update profile')
     } finally {

@@ -10,11 +10,11 @@ import type {
 export const accountService = {
   // Create account
   async createAccount(
-    data: CreateAccountRequest
+    data: CreateAccountRequest,
   ): Promise<ApiResponse<Account>> {
     const response = await apiClient.post<ApiResponse<Account>>(
       '/accounts',
-      data
+      data,
     )
     return response.data
   },
@@ -22,7 +22,7 @@ export const accountService = {
   // Get account by ID
   async getAccount(accountId: number): Promise<ApiResponse<Account>> {
     const response = await apiClient.get<ApiResponse<Account>>(
-      `/accounts/${accountId}`
+      `/accounts/${accountId}`,
     )
     return response.data
   },
@@ -30,13 +30,13 @@ export const accountService = {
   // Get all accounts (paginated)
   async getAccounts(
     page: number = 0,
-    size: number = 20
+    size: number = 20,
   ): Promise<ApiResponse<PageResponse<Account>>> {
     const response = await apiClient.get<ApiResponse<PageResponse<Account>>>(
       '/accounts',
       {
         params: { page, size },
-      }
+      },
     )
     return response.data
   },
@@ -45,24 +45,24 @@ export const accountService = {
   async searchAccounts(
     query: string,
     page: number = 0,
-    size: number = 20
+    size: number = 20,
   ): Promise<ApiResponse<PageResponse<Account>>> {
     const response = await apiClient.get<ApiResponse<PageResponse<Account>>>(
       '/accounts/search',
       {
         params: { query, page, size },
-      }
+      },
     )
     return response.data
   },
 
   // Change password
   async changePassword(
-    data: ChangePasswordRequest
+    data: ChangePasswordRequest,
   ): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
       '/accounts/change-password',
-      data
+      data,
     )
     return response.data
   },
@@ -70,7 +70,7 @@ export const accountService = {
   // Lock account
   async lockAccount(accountId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/accounts/${accountId}/lock`
+      `/accounts/${accountId}/lock`,
     )
     return response.data
   },
@@ -78,7 +78,7 @@ export const accountService = {
   // Unlock account
   async unlockAccount(accountId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/accounts/${accountId}/unlock`
+      `/accounts/${accountId}/unlock`,
     )
     return response.data
   },
@@ -86,7 +86,7 @@ export const accountService = {
   // Deactivate account
   async deactivateAccount(accountId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/accounts/${accountId}/deactivate`
+      `/accounts/${accountId}/deactivate`,
     )
     return response.data
   },
@@ -94,7 +94,7 @@ export const accountService = {
   // Activate account
   async activateAccount(accountId: number): Promise<ApiResponse<void>> {
     const response = await apiClient.post<ApiResponse<void>>(
-      `/accounts/${accountId}/activate`
+      `/accounts/${accountId}/activate`,
     )
     return response.data
   },
@@ -102,11 +102,27 @@ export const accountService = {
   // Update account profile
   async updateAccount(
     accountId: number,
-    data: { fullName?: string; phone?: string }
+    data: { fullName?: string; phone?: string },
   ): Promise<ApiResponse<Account>> {
     const response = await apiClient.put<ApiResponse<Account>>(
       `/accounts/${accountId}`,
-      data
+      data,
+    )
+    return response.data
+  },
+
+  // Get referral status (returns referral code if subscribed, null otherwise)
+  async getReferralStatus(): Promise<ApiResponse<string | null>> {
+    const response = await apiClient.get<ApiResponse<string | null>>(
+      '/accounts/me/referral',
+    )
+    return response.data
+  },
+
+  // Subscribe to referral program (generates unique referral code)
+  async subscribeToReferralProgram(): Promise<ApiResponse<string>> {
+    const response = await apiClient.post<ApiResponse<string>>(
+      '/accounts/me/referral/subscribe',
     )
     return response.data
   },

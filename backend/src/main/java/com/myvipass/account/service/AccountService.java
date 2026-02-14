@@ -348,4 +348,80 @@ public class AccountService {
             throw new ValidationException("Password must contain at least one special character");
         }
     }
+
+    /**
+     * Get the referral status for an account.
+     * 
+     * @param accountId account ID
+     * @return referral code if subscribed, null otherwise
+     */
+    @Transactional(readOnly = true)
+    public String getReferralCode(Long accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found: " + accountId));
+        return account.getReferralCode();
+    }
+
+    /**
+     * Subscribe to the referral program by generating a unique referral code.
+     * 
+     * @param accountId account ID
+     * @return the generated referral code
+     * @throws ValidationException if already subscribed
+     */
+    @Transactional
+    public String subscribeToReferralProgram(Long accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found: " + accountId));
+        
+        // Check if already subscribed
+        if (account.getReferralCode() != null && !account.getReferralCode().isBlank()) {
+            throw new ValidationException("Already subscribed to referral program");
+        }
+
+        // Generate unique referral code
+        String referralCode = generateUniqueReferralCode(account);
+        account.setReferralCode(referralCode);
+        accountRepository.save(account);
+
+        log.info("Account {} subscribed to referral program with code: {}", accountId, referralCode);
+
+        return referralCode;
+    }
+
+    /**
+     * Generate a unique referral code for an account.
+     * The code is based on the user's name and a random component.
+     * 
+     * @param account the account for which to generate the code
+     * @return a unique referral code
+     */
+    private String generateUniqueReferralCode(Account account) {
+        String baseName = account.getFullName();
+        if (baseName == null || baseName.isBlank()) {
+            baseName = "VIPASS";
+        } else {
+            // Take first name and clean it
+            baseName = baseName.split("\\s+")[0].toUpperCase().replaceAll("[^A-Z]", "");
+            if (baseName.length() > 6) {
+                baseName = baseName.substring(0, 6);
+            }
+        }
+
+        // Generate code with random suffix
+        String code;
+        int attempts = 0;
+        do {
+            String randomSuffix = String.format("%04d", (int) (Math.random() * 10000));
+            code = baseName + randomSuffix;
+            attempts++;
+            if (attempts > 100) {
+                // Fallback to UUID-based code
+                code = "VIP" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+                break;
+            }
+        } while (accountRepository.existsByReferralCode(code));
+
+        return code;
+    }
 }
