@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   Box,
   Container,
@@ -7,17 +8,27 @@ import {
   Stack,
   IconButton,
   Divider,
+  Dialog,
+  DialogContent,
+  Button,
 } from '@mui/material'
-import { LinkedIn, Twitter, Facebook, Email } from '@mui/icons-material'
+import {
+  LinkedIn,
+  Twitter,
+  Facebook,
+  Email,
+  IntegrationInstructions,
+  Close,
+  SupportAgent,
+} from '@mui/icons-material'
 
 const footerColumns = {
   company: {
     title: 'Company',
     links: [
-      { label: 'About Us', href: '#about' },
-      { label: 'Contact Us', href: '#contact' },
-      { label: 'Data Processing Agreement', href: '#dpa' },
-      { label: 'Customer Stories', href: '#stories' },
+      { label: 'About Us', href: '/about' },
+      { label: 'Contact Us', href: '/contact' },
+      { label: 'Data Processing Agreement', href: '/dpa' },
       { label: 'Referral Program', href: '/referral' },
       { label: 'Affiliate Program', href: '/affiliate' },
     ],
@@ -25,14 +36,14 @@ const footerColumns = {
   solutions: {
     title: 'Solutions',
     links: [
-      { label: 'Pricing', href: '#pricing' },
-      { label: 'Enterprise Plan', href: '#enterprise' },
-      { label: 'Event Guest Management', href: '#event' },
-      { label: 'Residential Area Access', href: '#residential' },
-      { label: 'Institutional Access', href: '#institutional' },
-      { label: 'Critical Infrastructure', href: '#critical' },
-      { label: 'Appointment Management', href: '#appointment' },
-      { label: 'Queue Management', href: '#queue' },
+      { label: 'Pricing', href: '/pricing' },
+      { label: 'Enterprise Plan', href: '/pricing' },
+      { label: 'Event Guest Management', href: '/service#event' },
+      { label: 'Residential Area Access', href: '/service#residential' },
+      { label: 'Institutional Access', href: '/service#institutional' },
+      { label: 'Critical Infrastructure', href: '/service#critical' },
+      { label: 'Appointment Management', href: '/service#appointment' },
+      { label: 'Queue Management', href: '/service#queue' },
     ],
   },
   support: {
@@ -56,6 +67,8 @@ const socialLinks = [
 
 export default function Footer() {
   const currentYear = new Date().getFullYear()
+  const [integrationModalOpen, setIntegrationModalOpen] = useState(false)
+  const [supportModalOpen, setSupportModalOpen] = useState(false)
 
   return (
     <Box
@@ -93,7 +106,7 @@ export default function Footer() {
               {/* Legal links */}
               <Stack spacing={1.5} sx={{ mb: 3 }}>
                 <Link
-                  href="#terms"
+                  href="/terms"
                   sx={{
                     color: 'rgba(255, 255, 255, 0.7)',
                     fontSize: '0.875rem',
@@ -103,7 +116,7 @@ export default function Footer() {
                   Terms of Use
                 </Link>
                 <Link
-                  href="#privacy"
+                  href="/privacy"
                   sx={{
                     color: 'rgba(255, 255, 255, 0.7)',
                     fontSize: '0.875rem',
@@ -242,10 +255,18 @@ export default function Footer() {
               {footerColumns.support.links.map((link) => (
                 <Link
                   key={link.label}
-                  href={link.href}
+                  component="button"
+                  onClick={(e: React.MouseEvent) => {
+                    e.preventDefault()
+                    setSupportModalOpen(true)
+                  }}
                   sx={{
                     color: 'rgba(255, 255, 255, 0.7)',
                     fontSize: '0.875rem',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
                     '&:hover': { color: 'white' },
                   }}
                 >
@@ -274,10 +295,18 @@ export default function Footer() {
               {footerColumns.integrations.links.map((link) => (
                 <Link
                   key={link.label}
-                  href={link.href}
+                  component="button"
+                  onClick={(e: React.MouseEvent) => {
+                    e.preventDefault()
+                    setIntegrationModalOpen(true)
+                  }}
                   sx={{
                     color: 'rgba(255, 255, 255, 0.7)',
                     fontSize: '0.875rem',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
                     '&:hover': { color: 'white' },
                   }}
                 >
@@ -287,6 +316,141 @@ export default function Footer() {
             </Stack>
           </Grid>
         </Grid>
+
+        {/* Integration Modal */}
+        <Dialog
+          open={integrationModalOpen}
+          onClose={() => setIntegrationModalOpen(false)}
+          PaperProps={{
+            sx: {
+              borderRadius: 3,
+              maxWidth: 420,
+              p: 0,
+              overflow: 'visible',
+            },
+          }}
+        >
+          <IconButton
+            onClick={() => setIntegrationModalOpen(false)}
+            sx={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              color: 'grey.500',
+            }}
+          >
+            <Close />
+          </IconButton>
+          <DialogContent sx={{ textAlign: 'center', py: 5, px: 4 }}>
+            <Box
+              sx={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                bgcolor: 'primary.main',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mx: 'auto',
+                mb: 3,
+              }}
+            >
+              <IntegrationInstructions sx={{ fontSize: 32, color: 'white' }} />
+            </Box>
+            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+              Integration Feature
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{ color: 'text.secondary', mb: 3, lineHeight: 1.7 }}
+            >
+              Only logged-in users can use the integration feature in their
+              management console.
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={() => setIntegrationModalOpen(false)}
+              sx={{
+                backgroundImage: 'url(/background.png)',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                px: 4,
+                py: 1,
+              }}
+            >
+              Got it
+            </Button>
+          </DialogContent>
+        </Dialog>
+
+        {/* Support Modal */}
+        <Dialog
+          open={supportModalOpen}
+          onClose={() => setSupportModalOpen(false)}
+          PaperProps={{
+            sx: {
+              borderRadius: 3,
+              maxWidth: 420,
+              p: 0,
+              overflow: 'visible',
+            },
+          }}
+        >
+          <IconButton
+            onClick={() => setSupportModalOpen(false)}
+            sx={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              color: 'grey.500',
+            }}
+          >
+            <Close />
+          </IconButton>
+          <DialogContent sx={{ textAlign: 'center', py: 5, px: 4 }}>
+            <Box
+              sx={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                bgcolor: 'primary.main',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                mx: 'auto',
+                mb: 3,
+              }}
+            >
+              <SupportAgent sx={{ fontSize: 32, color: 'white' }} />
+            </Box>
+            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+              Support
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{ color: 'text.secondary', mb: 2, lineHeight: 1.7 }}
+            >
+              Support is only available for logged-in users. Send an email to{' '}
+              <Link href="mailto:support@myvipass.com" sx={{ fontWeight: 600 }}>
+                support@myvipass.com
+              </Link>{' '}
+              for any question about our service.
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={() => setSupportModalOpen(false)}
+              sx={{
+                backgroundImage: 'url(/background.png)',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                px: 4,
+                py: 1,
+              }}
+            >
+              Got it
+            </Button>
+          </DialogContent>
+        </Dialog>
 
         <Divider
           sx={{ borderColor: 'rgba(255, 255, 255, 0.1)', my: { xs: 4, md: 6 } }}

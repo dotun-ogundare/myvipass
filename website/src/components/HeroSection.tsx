@@ -146,6 +146,7 @@ export default function HeroSection() {
               <Button
                 variant="contained"
                 size="large"
+                href="/contact"
                 sx={{
                   px: { xs: 4, md: 5 },
                   py: 1.75,
@@ -167,6 +168,7 @@ export default function HeroSection() {
               <Button
                 variant="outlined"
                 size="large"
+                href="/contact"
                 startIcon={<PlayArrow />}
                 sx={{
                   px: { xs: 4, md: 5 },

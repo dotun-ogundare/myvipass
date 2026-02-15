@@ -10,6 +10,9 @@ import {
   AccordionSummary,
   AccordionDetails,
   Link,
+  Dialog,
+  DialogContent,
+  IconButton,
 } from '@mui/material'
 import {
   ExpandMore,
@@ -33,6 +36,9 @@ import {
   Twitter,
   LinkedIn,
   Instagram,
+  Close,
+  Email,
+  RocketLaunch,
 } from '@mui/icons-material'
 import { motion, useInView } from 'framer-motion'
 import { Header, Footer } from '../components'
@@ -196,7 +202,7 @@ const socialPlatforms = [
 ]
 
 // Hero Section Component
-function HeroSection() {
+function HeroSection({ onJoinClick }: { onJoinClick: () => void }) {
   const ref = useRef(null)
   const isInView = useInView(ref, { once: true, margin: '-100px' })
 
@@ -335,6 +341,7 @@ function HeroSection() {
             variant="contained"
             size="large"
             endIcon={<ArrowForward />}
+            onClick={onJoinClick}
             sx={{
               px: { xs: 4, md: 5 },
               py: 1.75,
@@ -1385,7 +1392,7 @@ function FAQSection() {
 }
 
 // Final CTA Section
-function FinalCTASection() {
+function FinalCTASection({ onJoinClick }: { onJoinClick: () => void }) {
   const ref = useRef(null)
   const isInView = useInView(ref, { once: true, margin: '-100px' })
 
@@ -1446,6 +1453,7 @@ function FinalCTASection() {
               variant="contained"
               size="large"
               endIcon={<ArrowForward />}
+              onClick={onJoinClick}
               sx={{
                 px: { xs: 3, md: 4 },
                 py: 1.5,
@@ -1494,23 +1502,117 @@ function FinalCTASection() {
   )
 }
 
+// Coming Soon Modal Component
+function ComingSoonModal({
+  open,
+  onClose,
+}: {
+  open: boolean
+  onClose: () => void
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      PaperProps={{
+        sx: {
+          borderRadius: 3,
+          maxWidth: 440,
+          mx: 2,
+          p: 0,
+          overflow: 'visible',
+        },
+      }}
+    >
+      <IconButton
+        onClick={onClose}
+        sx={{
+          position: 'absolute',
+          top: 12,
+          right: 12,
+          color: 'text.secondary',
+        }}
+      >
+        <Close />
+      </IconButton>
+      <DialogContent sx={{ textAlign: 'center', py: 5, px: 4 }}>
+        <RocketLaunch
+          sx={{ fontSize: 56, color: 'primary.main', opacity: 0.2, mb: 2 }}
+        />
+        <Typography
+          variant="h5"
+          sx={{ fontWeight: 700, color: 'secondary.main', mb: 1.5 }}
+        >
+          Coming Soon
+        </Typography>
+        <Typography
+          sx={{
+            color: 'text.secondary',
+            fontSize: '0.95rem',
+            lineHeight: 1.7,
+            mb: 3,
+          }}
+        >
+          Our Affiliate Program is not yet available in all locations. We are
+          actively working to expand and will announce availability as new
+          regions are added.
+        </Typography>
+        <Typography
+          sx={{
+            color: 'text.secondary',
+            fontSize: '0.9rem',
+            mb: 2.5,
+          }}
+        >
+          For more information, please reach out to our marketing team:
+        </Typography>
+        <Button
+          variant="contained"
+          startIcon={<Email />}
+          href="mailto:marketing@myvipass.com"
+          sx={{
+            px: 3.5,
+            py: 1.25,
+            fontWeight: 700,
+            fontSize: '0.9rem',
+            borderRadius: '10px',
+            textTransform: 'none',
+            backgroundImage: 'url(/background.png)',
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)',
+            '&:hover': {
+              boxShadow: '0 6px 20px rgba(37, 99, 235, 0.4)',
+            },
+          }}
+        >
+          marketing@myvipass.com
+        </Button>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // Main AffiliatePage Component
 export default function AffiliatePage() {
+  const [modalOpen, setModalOpen] = useState(false)
+
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Header />
 
       <Box component="main" sx={{ flex: 1 }}>
-        <HeroSection />
+        <HeroSection onJoinClick={() => setModalOpen(true)} />
         <TransitionWave />
         <HowItWorksSection />
         <RewardsSection />
         <DashboardPreviewSection />
         <EligibilitySection />
         <FAQSection />
-        <FinalCTASection />
+        <FinalCTASection onJoinClick={() => setModalOpen(true)} />
       </Box>
 
+      <ComingSoonModal open={modalOpen} onClose={() => setModalOpen(false)} />
       <Footer />
     </Box>
   )

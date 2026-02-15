@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   AppBar,
   Toolbar,
@@ -20,43 +20,50 @@ import {
   Popper,
   ClickAwayListener,
   Fade,
+  Dialog,
+  DialogContent,
+  Link,
 } from '@mui/material'
 import {
   Menu as MenuIcon,
   Close as CloseIcon,
   KeyboardArrowDown,
   KeyboardArrowUp,
+  SupportAgent,
 } from '@mui/icons-material'
+import { useNavigate } from 'react-router-dom'
 
 const solutionsMenu = {
   queueManagement: {
     title: 'Queue Management System',
     description: 'Streamline visitor flow and reduce wait times',
-    link: '#queue-management',
+    link: '/service#queue',
   },
   accessControl: {
     title: 'Access Control',
     items: [
-      { title: 'Event Guest & Access Management', link: '#event-access' },
-      { title: 'Residential Area Visitation Management', link: '#residential' },
-      { title: 'Institutional Visitation Management', link: '#institutional' },
+      { title: 'Event Guest & Access Management', link: '/service#event' },
+      {
+        title: 'Residential Area Visitation Management',
+        link: '/service#residential',
+      },
+      {
+        title: 'Institutional Visitation Management',
+        link: '/service#institutional',
+      },
       {
         title: 'Access Management for Critical Infrastructure',
-        link: '#critical-infra',
+        link: '/service#critical',
       },
     ],
   },
 }
 
-const resourcesMenu = [
-  { title: 'Help & Support', link: '#help' },
-  { title: 'Customer Stories', link: '#stories' },
-]
+const resourcesMenu = [{ title: 'Help & Support', link: '#help' }]
 
 const companyMenu = [
-  { title: 'About', link: '#about' },
-  { title: 'Contact Us', link: '#contact' },
-  { title: 'Jobs', link: '#jobs' },
+  { title: 'About', link: '/about' },
+  { title: 'Contact Us', link: '/contact' },
 ]
 
 export default function Header() {
@@ -66,6 +73,33 @@ export default function Header() {
   const [solutionsOpen, setSolutionsOpen] = useState(false)
   const [resourcesOpen, setResourcesOpen] = useState(false)
   const [companyOpen, setCompanyOpen] = useState(false)
+  const [supportModalOpen, setSupportModalOpen] = useState(false)
+  const navigate = useNavigate()
+
+  const handleInternalLink = useCallback(
+    (e: React.MouseEvent, href: string) => {
+      if (href.startsWith('/')) {
+        e.preventDefault()
+        navigate(href)
+        if (href.includes('#')) {
+          const hash = href.split('#')[1]
+          setTimeout(() => {
+            const el = document.getElementById(hash)
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' })
+            }
+          }, 300)
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+        // Close any open menus
+        setSolutionsAnchor(null)
+        setResourcesAnchor(null)
+        setMobileOpen(false)
+      }
+    },
+    [navigate],
+  )
 
   // Desktop menu anchors
   const [solutionsAnchor, setSolutionsAnchor] = useState<null | HTMLElement>(
@@ -110,6 +144,7 @@ export default function Header() {
     <Box
       component="a"
       href="/"
+      onClick={(e: React.MouseEvent) => handleInternalLink(e, '/')}
       sx={{
         display: 'flex',
         alignItems: 'center',
@@ -170,6 +205,9 @@ export default function Header() {
                 <Box
                   component="a"
                   href={solutionsMenu.queueManagement.link}
+                  onClick={(e: React.MouseEvent) =>
+                    handleInternalLink(e, solutionsMenu.queueManagement.link)
+                  }
                   sx={{
                     display: 'block',
                     p: 2,
@@ -214,6 +252,9 @@ export default function Header() {
                     key={item.title}
                     component="a"
                     href={item.link}
+                    onClick={(e: React.MouseEvent) =>
+                      handleInternalLink(e, item.link)
+                    }
                     sx={{
                       display: 'block',
                       py: 1.5,
@@ -283,8 +324,11 @@ export default function Header() {
             {resourcesMenu.map((item) => (
               <Box
                 key={item.title}
-                component="a"
-                href={item.link}
+                component="button"
+                onClick={() => {
+                  setSupportModalOpen(true)
+                  setResourcesAnchor(null)
+                }}
                 sx={{
                   display: 'block',
                   py: 1,
@@ -292,6 +336,11 @@ export default function Header() {
                   borderRadius: 1.5,
                   textDecoration: 'none',
                   transition: 'background 0.2s',
+                  background: 'none',
+                  border: 'none',
+                  width: '100%',
+                  textAlign: 'left',
+                  cursor: 'pointer',
                   '&:hover': {
                     bgcolor: 'grey.50',
                   },
@@ -327,6 +376,9 @@ export default function Header() {
                 key={item.title}
                 component="a"
                 href={item.link}
+                onClick={(e: React.MouseEvent) =>
+                  handleInternalLink(e, item.link)
+                }
                 sx={{
                   display: 'block',
                   py: 1,
@@ -432,7 +484,8 @@ export default function Header() {
         {/* Pricing */}
         <ListItem
           component="a"
-          href="#pricing"
+          href="/pricing"
+          onClick={(e: React.MouseEvent) => handleInternalLink(e, '/pricing')}
           sx={{ borderRadius: 2, textDecoration: 'none' }}
         >
           <ListItemText
@@ -455,7 +508,14 @@ export default function Header() {
         <Collapse in={resourcesOpen}>
           <List sx={{ pl: 2 }}>
             {resourcesMenu.map((item) => (
-              <ListItem key={item.title} sx={{ py: 0.5 }}>
+              <ListItem
+                key={item.title}
+                sx={{ py: 0.5, cursor: 'pointer' }}
+                onClick={() => {
+                  setSupportModalOpen(true)
+                  setMobileOpen(false)
+                }}
+              >
                 <ListItemText
                   primary={item.title}
                   primaryTypographyProps={{
@@ -509,6 +569,8 @@ export default function Header() {
           variant="contained"
           size="large"
           fullWidth
+          href="/contact"
+          onClick={(e: React.MouseEvent) => handleInternalLink(e, '/contact')}
           sx={{
             backgroundImage: 'url(/background.png)',
             backgroundSize: 'cover',
@@ -517,7 +579,13 @@ export default function Header() {
         >
           Start a Free Trial
         </Button>
-        <Button variant="outlined" size="large" fullWidth>
+        <Button
+          variant="outlined"
+          size="large"
+          fullWidth
+          href="/contact"
+          onClick={(e: React.MouseEvent) => handleInternalLink(e, '/contact')}
+        >
           Contact Sales
         </Button>
         <Button
@@ -587,7 +655,10 @@ export default function Header() {
                 </ClickAwayListener>
 
                 <Button
-                  href="#pricing"
+                  href="/pricing"
+                  onClick={(e: React.MouseEvent) =>
+                    handleInternalLink(e, '/pricing')
+                  }
                   sx={{
                     color: 'text.primary',
                     fontWeight: 500,
@@ -647,6 +718,10 @@ export default function Header() {
                 </Button>
                 <Button
                   variant="outlined"
+                  href="/contact"
+                  onClick={(e: React.MouseEvent) =>
+                    handleInternalLink(e, '/contact')
+                  }
                   sx={{
                     borderColor: 'grey.300',
                     color: 'text.primary',
@@ -660,6 +735,10 @@ export default function Header() {
                 </Button>
                 <Button
                   variant="contained"
+                  href="/contact"
+                  onClick={(e: React.MouseEvent) =>
+                    handleInternalLink(e, '/contact')
+                  }
                   sx={{
                     backgroundImage: 'url(/background.png)',
                     backgroundSize: 'cover',
@@ -692,6 +771,75 @@ export default function Header() {
 
       {/* Toolbar spacer */}
       <Toolbar sx={{ height: { xs: 64, lg: 80 } }} />
+
+      {/* Support Modal */}
+      <Dialog
+        open={supportModalOpen}
+        onClose={() => setSupportModalOpen(false)}
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            maxWidth: 420,
+            p: 0,
+            overflow: 'visible',
+          },
+        }}
+      >
+        <IconButton
+          onClick={() => setSupportModalOpen(false)}
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            color: 'grey.500',
+          }}
+        >
+          <CloseIcon />
+        </IconButton>
+        <DialogContent sx={{ textAlign: 'center', py: 5, px: 4 }}>
+          <Box
+            sx={{
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              bgcolor: 'primary.main',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              mx: 'auto',
+              mb: 3,
+            }}
+          >
+            <SupportAgent sx={{ fontSize: 32, color: 'white' }} />
+          </Box>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+            Support
+          </Typography>
+          <Typography
+            variant="body2"
+            sx={{ color: 'text.secondary', mb: 2, lineHeight: 1.7 }}
+          >
+            Support is only available for logged-in users. Send an email to{' '}
+            <Link href="mailto:support@myvipass.com" sx={{ fontWeight: 600 }}>
+              support@myvipass.com
+            </Link>{' '}
+            for any question about our service.
+          </Typography>
+          <Button
+            variant="contained"
+            onClick={() => setSupportModalOpen(false)}
+            sx={{
+              backgroundImage: 'url(/background.png)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              px: 4,
+              py: 1,
+            }}
+          >
+            Got it
+          </Button>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
